@@ -1,6 +1,6 @@
 # define-err - 1.0 readiness
 
-> Where the crate stands against the definition of done (`PLAN.md` section 16), and everything accepted, deferred, or missed in the 0.x series that is still open. Kept current through 0.x; nothing listed here becomes final silently. Last updated 2026-11-25, at 0.10.1.
+> Where the crate stands against the definition of done (`PLAN.md` section 16), and everything accepted, deferred, or missed in the 0.x series that is still open. Kept current through 0.x; nothing listed here becomes final silently. Last updated 2026-11-29, at 0.10.1.
 
 ## What is left before 1.0
 
@@ -14,7 +14,7 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | L-4 | The performance pass on a quiet machine (ROADMAP 0.9 polish): every figure since 0.6 was taken at a load average of 47 to 130. | this crate's owner | done 2026-11-25 at a load average of 2 to 4 (D-101): two targets missed under load are met, `benches/baseline.txt` is regenerated, and the build-time figures are new |
 | L-5 | L2 (the attribute front end) builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite. | the L2 owner | open: L2 is not started; `__private` changed in 0.10 (`ProbeBuf::new`) and is in `GENERATED-CODE.md` |
 | L-6 | L3 reads codes through the probe on the 0.10 line: report-err 0.9.0 depends on `^0.10`. | the L3 owner | done for the dependency; its migration away from `Identity::public` is report-err's |
-| L-7 | Two weeks of use with no API change. The last change was 0.10.0 on 2026-11-12, so the earliest date is 2026-11-26. | elapsed time | open |
+| L-7 | Two weeks of use with no API change. The last change was 0.10.0 on 2026-11-12, so the earliest date is 2026-11-26. | elapsed time | done 2026-11-29: no API change since 0.10.0 on 2026-11-12; 0.10.1 changed none |
 | L-8 | The design of the 1.0 facade sharing (D-092): which version holds the statics, how later majors forward to it, and that only it keeps `links`. Written into `docs/STABILITY-1.0.md` before 1.0, because it binds 2.0. | this crate's owner | done: `docs/STABILITY-1.0.md`, "One facade across majors" (D-097) |
 | L-9 | J-1 to J-4 below. | James | open |
 | L-10 | The full audit recorded in `docs/STABILITY-1.0.md`, then the release routine for 1.0.0. | this crate's owner, after J-3 | open |
@@ -39,13 +39,13 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | 5. Fuzz, 24 hours per target, no open finding | Done at 0.7 (D-066). The one new run-time parser since, `short_file`, has a property test (`prop_short_file_is_a_suffix_and_keeps_relative_paths`) in place of a fuzz target. The two targets changed in 0.10 had their 24 hours again on 2026-11-19 with no finding (L-2). |
 | 6. loom, Miri, 8-hour soak | loom and Miri pass on every push, the new mask models included (0.10). The soak passed again at 0.10 with the mask changing while it ran (L-3). |
 | 7. Counting-allocator proofs | Done. |
-| 8. `docs/PERFORMANCE.md`; build and facade 20% faster or a reviewed reason | Partly: the misses below are reviewed (D-060) and open for the 0.9 tuning pass. |
+| 8. `docs/PERFORMANCE.md`; build and facade 20% faster or a reviewed reason | Done in 0.10.1 on a quiet machine (D-101): the clean build is 66% faster than thiserror; every miss left has a reviewed reason, listed below. |
 | 9. Zero runtime dependencies; deny and audit clean | Done; checked by CI on every push. |
-| 10. `unsafe` only in `src/facade/slot.rs` | Done; five lines, checked by `tools/invariants.py` (D-080). |
+| 10. `unsafe` only in `src/facade/slot.rs` | Done; three unsafe sites since 0.10.1 (D-099), checked by `tools/invariants.py` (D-080). |
 | 11. CI green, every platform and mode | Done for every release so far. |
 | 12. Documents complete, no banned words | Re-checked in the 0.9 audit. |
 | 13. L2 passes the shared conformance suite; L3 reads codes through the probe | L3 is on 0.10 (L-6); L2 is open (L-5). |
-| 14. Migrated crates green on the release candidate | page-db, the internal consumer's two crates, the downstream compiler, and noml-rust have migration PRs (noml-rust merged on 0.10, L-1); the drafts move to the release candidate's version before 1.0. mod-cli is being replaced and is not migrated. config-lib waits on J-1. |
+| 14. Migrated crates green on the release candidate | On 0.10.1 since 2026-11-29: page-db (merged with its 1.1.0 first; `cargo semver-checks` against 1.1.0 finds nothing to bump) and the internal consumer's two crates have green CI on every platform; noml-rust is merged (L-1). The downstream compiler's CI stops at its LLVM install step on every run since 2026-11-06, before any build; locally 838 of its 844 tests pass, and the six that fail link native programs, which this machine cannot. mod-cli is being replaced and is not migrated (D-098); config-lib waits on J-1. The drafts stay unmerged until 1.0. |
 | 15. Release routine for 1.0.0 | After J-3. |
 
 ## Open items from the 0.x series
@@ -65,4 +65,4 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | The `Display` check costs `identify` 16 ns (under load) | D-091 | Kept: the check is what refuses outside text shaped like a probe on Rust 1.81 to 1.89; it stays off the filtered `report` path. |
 | A forged low severity in outside text can drop its own event | D-063, D-091 | Kept: severity filtering is not a security boundary, and the check would cost every filtered `report` 16 ns. The event claims nothing when it is delivered. |
 | The downstream compiler's minimum Rust rises to 1.81; its existing lint findings | 19.4, D-076 | The owner's call, stated in the PR. |
-| Source size: 5,706 lines of code against a 5,000 target | NFR-14, D-080, D-087, D-088, D-091 to D-096 | Open: under the 6,000 at which OD-6 is reopened; reviewed in the 1.0 audit. |
+| Source size: 5,707 lines of code against a 5,000 target | NFR-14, D-080, D-087, D-088, D-091 to D-096 | Open: under the 6,000 at which OD-6 is reopened; reviewed in the 1.0 audit. |
