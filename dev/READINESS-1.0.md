@@ -1,6 +1,6 @@
 # define-err - 1.0 readiness
 
-> Where the crate stands against the definition of done (`PLAN.md` section 16), and everything accepted, deferred, or missed in the 0.x series that is still open. Kept current through 0.x; nothing listed here becomes final silently. Last updated 2026-11-29, at 0.10.1.
+> Where the crate stands against the definition of done (`PLAN.md` section 16), and everything accepted, deferred, or missed in the 0.x series that is still open. Kept current through 0.x; nothing listed here becomes final silently. Last updated 2026-11-29, at 0.10.1, with J-1 decided.
 
 ## What is left before 1.0
 
@@ -16,14 +16,14 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | L-6 | L3 reads codes through the probe on the 0.10 line: report-err 0.9.0 depends on `^0.10`. | the L3 owner | done for the dependency; its migration away from `Identity::public` is report-err's |
 | L-7 | Two weeks of use with no API change. The last change was 0.10.0 on 2026-11-12, so the earliest date is 2026-11-26. | elapsed time | done 2026-11-29: no API change since 0.10.0 on 2026-11-12; 0.10.1 changed none |
 | L-8 | The design of the 1.0 facade sharing (D-092): which version holds the statics, how later majors forward to it, and that only it keeps `links`. Written into `docs/STABILITY-1.0.md` before 1.0, because it binds 2.0. | this crate's owner | done: `docs/STABILITY-1.0.md`, "One facade across majors" (D-097) |
-| L-9 | J-1 to J-4 below. | James | open |
+| L-9 | J-1 to J-4 below. | James | J-1 decided 2026-11-29 (D-102); J-2 to J-4 open |
 | L-10 | The full audit recorded in `docs/STABILITY-1.0.md`, then the release routine for 1.0.0. | this crate's owner, after J-3 | open |
 
 ## Decisions for James
 
 | # | Decision | Recommendation |
 |---|---|---|
-| J-1 | config-lib's path (`PLAN.md` 19.4): it is published at 1.1.0 with MSRV 1.75, and define-err needs 1.81, so moving it is an MSRV raise after 1.0. | (b): stay on thiserror in 1.x and migrate in config-lib 2.0, batched with its next planned breaking change. |
+| J-1 | config-lib's path (`PLAN.md` 19.4): it is published at 1.1.0 with MSRV 1.75, and define-err needs 1.81, so moving it is an MSRV raise after 1.0. | Decided 2026-11-29, as recommended (D-102): (b), stay on thiserror in 1.x and migrate in config-lib 2.0, batched with its next planned breaking change. |
 | J-2 | The pre-1.0 review, before the API is frozen. | Review `docs/API.md` and `docs/GENERATED-CODE.md` at 0.10.0. The simplicity audit (`PLAN.md` D-089) found the API passes; the one duplicate it kept, `Namespace::code` (the same as `Code::new`), is yours to keep or drop. Since then 0.10 removed `Identity::public` and `has_public`, added `catalog::Catalog` and `would_deliver`, and set `links`, all from the independent review (D-091 to D-096). |
 | J-3 | The go for 1.0.0. | Only after L-1 to L-8 are done and every line below is done or carries a reason you accept. |
 | J-4 | The support window in `docs/STABILITY-1.0.md`: how long 1.x gets fixes once 2.0 is out. It is a public commitment. | Security and soundness fixes for 1.x for 12 months after 2.0.0 is published, on the 1.x minimum Rust version. |
@@ -45,7 +45,7 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | 11. CI green, every platform and mode | Done for every release so far. |
 | 12. Documents complete, no banned words | Re-checked in the 0.9 audit. |
 | 13. L2 passes the shared conformance suite; L3 reads codes through the probe | L3 is on 0.10 (L-6); L2 is open (L-5). |
-| 14. Migrated crates green on the release candidate | On 0.10.1 since 2026-11-29: page-db (merged with its 1.1.0 first; `cargo semver-checks` against 1.1.0 finds nothing to bump) and the internal consumer's two crates have green CI on every platform; noml-rust is merged (L-1). The downstream compiler's CI stops at its LLVM install step on every run since 2026-11-06, before any build; locally 838 of its 844 tests pass, and the six that fail link native programs, which this machine cannot. mod-cli is being replaced and is not migrated (D-098); config-lib waits on J-1. The drafts stay unmerged until 1.0. |
+| 14. Migrated crates green on the release candidate | On 0.10.1 since 2026-11-29: page-db (merged with its 1.1.0 first; `cargo semver-checks` against 1.1.0 finds nothing to bump) and the internal consumer's two crates have green CI on every platform; noml-rust is merged (L-1). The downstream compiler's CI stops at its LLVM install step on every run since 2026-11-06, before any build; locally 838 of its 844 tests pass, and the six that fail link native programs, which this machine cannot. mod-cli is being replaced and is not migrated (D-098); config-lib stays on thiserror through 1.x and migrates in its 2.0 (J-1, D-102). The drafts stay unmerged until 1.0. |
 | 15. Release routine for 1.0.0 | After J-3. |
 
 ## Open items from the 0.x series
