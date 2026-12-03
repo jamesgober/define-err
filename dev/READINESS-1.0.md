@@ -1,6 +1,6 @@
 # define-err - 1.0 readiness
 
-> Where the crate stands against the definition of done (`PLAN.md` section 16), and everything accepted, deferred, or missed in the 0.x series that is still open. Kept current through 0.x; nothing listed here becomes final silently. Last updated 2026-11-29, at 0.10.1, with J-1 decided.
+> Where the crate stands against the definition of done (`PLAN.md` section 16), and everything accepted, deferred, or missed in the 0.x series that is still open. Kept current through 0.x; nothing listed here becomes final silently. Last updated 2026-12-03, at 0.10.1, with J-1 decided and L2 named `derive-err` (D-103).
 
 ## What is left before 1.0
 
@@ -12,7 +12,7 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | L-2 | Re-run the 24-hour fuzz of the targets whose code changed in 0.10: `probe_decode` (the `Display` check, the retired public text) and `record_from_chain` (bidirectional controls). | this crate's owner | done 2026-11-19: 24 hours each at `nice 15`, no crash, leak, or timeout; `probe_decode` 26.1 billion runs, `record_from_chain` 6.1 billion; the other five targets are unchanged since D-066 |
 | L-3 | Re-run the 8-hour soak of every verb from 64 threads: the kinds mask changed in 0.10 (D-093). loom models the new mask; the soak checks it at scale. | this crate's owner | done 2026-11-18: 8 hours, 22,449 rounds of 100,000 calls on each of 64 threads with the mask changing throughout, exact counts, highest live memory 20,795 bytes; the ten-million run took 128 s |
 | L-4 | The performance pass on a quiet machine (ROADMAP 0.9 polish): every figure since 0.6 was taken at a load average of 47 to 130. | this crate's owner | done 2026-11-25 at a load average of 2 to 4 (D-101): two targets missed under load are met, `benches/baseline.txt` is regenerated, and the build-time figures are new |
-| L-5 | L2 (the attribute front end) builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite. | the L2 owner | open: L2 is not started; `__private` changed in 0.10 (`ProbeBuf::new`) and is in `GENERATED-CODE.md` |
+| L-5 | L2 (`derive-err`, the attribute front end) builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite. | the L2 owner | open: `derive-err` is not started, and starts once J-2 locks the API; `__private` changed in 0.10 (`ProbeBuf::new`) and is in `GENERATED-CODE.md` |
 | L-6 | L3 reads codes through the probe on the 0.10 line: report-err 0.9.0 depends on `^0.10`. | the L3 owner | done for the dependency; its migration away from `Identity::public` is report-err's |
 | L-7 | Two weeks of use with no API change. The last change was 0.10.0 on 2026-11-12, so the earliest date is 2026-11-26. | elapsed time | done 2026-11-29: no API change since 0.10.0 on 2026-11-12; 0.10.1 changed none |
 | L-8 | The design of the 1.0 facade sharing (D-092): which version holds the statics, how later majors forward to it, and that only it keeps `links`. Written into `docs/STABILITY-1.0.md` before 1.0, because it binds 2.0. | this crate's owner | done: `docs/STABILITY-1.0.md`, "One facade across majors" (D-097) |
@@ -44,7 +44,7 @@ In order. Each step is small and ends in a commit, a release, or a decision.
 | 10. `unsafe` only in `src/facade/slot.rs` | Done; three unsafe sites since 0.10.1 (D-099), checked by `tools/invariants.py` (D-080). |
 | 11. CI green, every platform and mode | Done for every release so far. |
 | 12. Documents complete, no banned words | Re-checked in the 0.9 audit. |
-| 13. L2 passes the shared conformance suite; L3 reads codes through the probe | L3 is on 0.10 (L-6); L2 is open (L-5). |
+| 13. `derive-err` (L2) passes the shared conformance suite; L3 reads codes through the probe | L3 is on 0.10 (L-6); L2 is open (L-5). |
 | 14. Migrated crates green on the release candidate | On 0.10.1 since 2026-11-29: page-db (merged with its 1.1.0 first; `cargo semver-checks` against 1.1.0 finds nothing to bump) and the internal consumer's two crates have green CI on every platform; noml-rust is merged (L-1). The downstream compiler's CI stops at its LLVM install step on every run since 2026-11-06, before any build; locally 838 of its 844 tests pass, and the six that fail link native programs, which this machine cannot. mod-cli is being replaced and is not migrated (D-098); config-lib stays on thiserror through 1.x and migrates in its 2.0 (J-1, D-102). The drafts stay unmerged until 1.0. |
 | 15. Release routine for 1.0.0 | After J-3. |
 
