@@ -123,7 +123,7 @@ define_err::warn("cache file is stale, rebuilding");   // once per call site
 - **Not a dynamic error type.** No dynamic `Error` type (report-err's), no `anyhow::Error` equivalent, no `.context()`, no `bail!`. That is L3 (report).
 - **Not a renderer.** No colour, no JSON, no RFC 9457 problem details. That is L4 (render). `define-err` gives every renderer the data (codes, categories, public messages, the owned record).
 - **Not a delivery engine or an error service.** The facade passes each event to one installed `Reporter` and returns. Listeners, filters per listener, queues, storm control, crash capture, policy files, and event rules live in L7 (error service) on top of dispatch-io and relay-io.
-- **Not a proc macro.** The attribute form (`#[derive(Error)]`, `#[error("...")]`) is L2 (derive), a separate crate that generates exactly the code specified in 7.5.
+- **Not a proc macro.** The attribute form (`#[derive(Error)]`, `#[error("...")]`) is L2 (`derive-err`), a separate crate that generates exactly the code specified in 7.5.
 - **Not a recovery library.** No retry loops, backoff, or circuit breakers (throttle-net and task-io). `define-err` only says whether an error is transient and when to retry (`retry_after`).
 - **Not a logger.** `notice` and `warn` are error-adjacent signals delivered to the reporter; general logging is log-io.
 
@@ -136,14 +136,14 @@ define_err::warn("cache file is stale, rebuilding");   // once per call site
 | User | What it uses |
 |---|---|
 | Every portfolio library that declares errors (page-db, wal-db, lsm-db, txn-db, index-db, config-lib, noml-rust, mod-cli, a downstream compiler, internal consumers, the net and sec collections) | `define_errors!`, `ErrorInfo`, optionally codes, categories, `Secret<T>`, the facade verbs |
-| L2 derive | generates the code of 7.5 against this crate's public and `__private` items |
-| L3 report (anyhow replacement) | `ErrorInfo`, `identify()` (the identity probe, 7.11) to find the innermost coded error through a `dyn Error` chain, `ErrorRecord`, `Location` |
-| L4 render | `Code`, `Category` (HTTP status, exit code), `Severity` names, `CodeInfo` (title, help, URL), public messages, `ErrorRecord` |
-| L5 diagnostics | `ErrorInfo`, `Code`, `Severity` |
-| L7 error service | implements `Reporter`; reads `Event`; builds `ErrorRecord`; reads every crate's `CATALOG` for the boot-time duplicate check (R23) and the runtime catalog; owns warn policy per code (R9) |
+| L2 derive (`derive-err`) | generates the code of 7.5 against this crate's public and `__private` items |
+| L3 report (`report-err`, the anyhow replacement) | `ErrorInfo`, `identify()` (the identity probe, 7.11) to find the innermost coded error through a `dyn Error` chain, `ErrorRecord`, `Location` |
+| L4 render (`show-err`) | `Code`, `Category` (HTTP status, exit code), `Severity` names, `CodeInfo` (title, help, URL), public messages, `ErrorRecord` |
+| L5 diagnostics (`point-err`) | `ErrorInfo`, `Code`, `Severity` |
+| L7 error service (`watch-err`) | implements `Reporter`; reads `Event`; builds `ErrorRecord`; reads every crate's `CATALOG` for the boot-time duplicate check (R23) and the runtime catalog; owns warn policy per code (R9) |
 | dispatch-io, relay-io | carry L7's records; they depend on `Kinds`, `Severity`, `Code` only if James wants typed filters there (their specifications decide) |
 | The security library and SECURITY-SIGNALS | `Kinds::SECURITY`, `trigger()`; security objects reach the coms bridge through the facade and L7 (James's rule: security is never isolated) |
-| The suite | re-exports everything as its Tier 1 |
+| The suite (`error-suite`, imported as `error`) | re-exports everything as its Tier 1 |
 
 ### 3.2 What it uses
 
@@ -162,12 +162,12 @@ Nothing. `core` always; `alloc` with the `alloc` feature; `std` with the `std` f
 
 ```
  L1 define-err        (none: no_std, zero dependencies)         <- this crate
- L2 derive            (none at compile time; generated code uses L1)
- L3 report       -->  L1
- L4 render       -->  L1
- L5 diagnostics  -->  L1
- L7 service      -->  L1, dispatch-io (relay-io, L3, L4 optional)
- suite           -->  L1 to L7 + internal sinks
+ L2 derive-err        (none at compile time; generated code uses L1)
+ L3 report-err   -->  L1
+ L4 show-err     -->  L1
+ L5 point-err    -->  L1
+ L7 watch-err    -->  L1, dispatch-io (relay-io, L3, L4 optional)
+ error-suite     -->  L1 to L7 + internal sinks
 ```
 
 L1 is wave 1 (the error collection plan (section 5)). L2 starts only when L1's API is locked at 0.2, because L2 targets the contract in 7.5.
@@ -891,7 +891,7 @@ const _: () = { $crate::__private::check_block(NS, &[1], &[]); };
 
 #### 7.5.7 Differences L2 may not hide
 
-| Topic | `define_errors!` | L2 derive |
+| Topic | `define_errors!` | `derive-err` (L2) |
 |---|---|---|
 | `#[non_exhaustive]` | added unless `#[exhaustive]` | a derive cannot add attributes to the item; L2 documents R5 and leaves the user's attributes as written (thiserror compatibility, EC-4) |
 | `Debug` | derived unless `#[manual_debug]` | the user derives it, as with thiserror |
@@ -2084,7 +2084,7 @@ API: FAC-01 to FAC-18 · REC-01 to REC-06 · TST-01, TST-02 · DEF-24.
 ### 0.9.0 - Beta and release candidates
 
 - Migrate noml-rust (1.82), config-lib (MSRV raise from 1.75 decided with James, section 19).
-- L2 derive builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite; L3's prototype reads the probe.
+- `derive-err` (L2) builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite; L3's prototype reads the probe.
 - Release candidates `0.9.x` until no API change is needed for two weeks of use.
 
 **Exit:** API unchanged across the last release candidate; L2 and L3 owners sign off on the contract.
@@ -2137,7 +2137,7 @@ Copied from the portfolio library standard (section 3.) James's instruction (202
 10. `unsafe` only in `src/facade/slot.rs`, at most 40 lines (five today, D-080), each with a `SAFETY:` comment; checked by `tools/invariants.py`.
 11. CI green on Linux, macOS, Windows, stable and MSRV, four feature modes; `no_std` cross-checks green.
 12. README, `docs/API.md`, `docs/GENERATED-CODE.md`, and every document in section 13 complete and matching the build; no banned words; no U+2014; no emoji; no reference to private working files.
-13. L2 derive passes the shared conformance suite against the 1.0 contract; L3 reads codes through the probe.
+13. `derive-err` (L2) passes the shared conformance suite against the 1.0 contract; L3 reads codes through the probe.
 14. At least page-db, the internal consumer's two crates, the downstream compiler, and noml-rust run on the release candidate with green CI; config-lib's path is agreed with James.
 15. The release routine (section 15) completed for 1.0.0; docs.rs build green.
 
@@ -2236,7 +2236,7 @@ Each decision has a recommendation. The recommendation stands unless James overr
 
 ### 19.2 Two routes
 
-1. **L2 derive (near find-and-replace).** Replace `thiserror = "..."` with the L2 crate, and `use thiserror::Error` / `#[derive(thiserror::Error)]` with L2's path. `#[error("...")]`, `#[from]`, `#[source]`, `transparent`, `{0}`, and `.field` arguments keep working (EC-4). Then add metadata attributes where wanted. Best for config-lib (132 attributes) and any crate that wants the smallest diff.
+1. **`derive-err`, L2 (near find-and-replace).** Replace `thiserror = "..."` with `derive-err`, and `use thiserror::Error` / `#[derive(thiserror::Error)]` with its path. `#[error("...")]`, `#[from]`, `#[source]`, `transparent`, `{0}`, and `.field` arguments keep working (EC-4). Then add metadata attributes where wanted. Best for config-lib (132 attributes) and any crate that wants the smallest diff.
 2. **`define_errors!` (no proc macro).** Rewrite each enum into the 7.4 form. Best for small error sets, `no_std` crates, and crates that want zero build dependencies (page-db, the internal consumer, the downstream compiler, mod-cli, noml-rust). Mechanical rules below.
 
 Both routes produce the same code (7.5), so a crate may move from route 1 to route 2 later without any change visible to its users, except the three differences in 7.5.7.
@@ -2269,7 +2269,7 @@ Both routes produce the same code (7.5), so a crate may move from route 1 to rou
 
 **noml-rust (1.82, 44 attributes).** Route 2 (or route 1 if the diff matters more than the build). Four `#[source]` unchanged. `NomlError` keeps `#[non_exhaustive]`. Parse errors with line and column are candidates for L5 later.
 
-**config-lib (1.75, 132 attributes, published 1.1.0).** Route 1 (L2), because of the size, once L2 reaches its own 0.9. **MSRV decision needed from James:** `define-err` needs 1.81 (with OD-2 (a); 1.85 with (b)), so config-lib's MSRV rises from 1.75. Under config-lib's own stability policy an MSRV raise after 1.0 is a major change (standard 2.14), so the options are: (a) config-lib 2.0 with the migration and any other planned breaking changes; (b) stay on thiserror in 1.x and migrate in 2.0; (c) treat it as minor if config-lib's `docs/STABILITY` allows. Recommendation: (b), batching the migration with config-lib's next planned major release, because the migration alone gives its users no new behaviour. **Decided (b) by James, 2026-11-29 (D-102):** config-lib 1.x keeps thiserror and its MSRV of 1.75; the migration lands in config-lib 2.0, with its other breaking changes.
+**config-lib (1.75, 132 attributes, published 1.1.0).** Route 1 (`derive-err`), because of the size, once `derive-err` reaches its own 0.9. **MSRV decision needed from James:** `define-err` needs 1.81 (with OD-2 (a); 1.85 with (b)), so config-lib's MSRV rises from 1.75. Under config-lib's own stability policy an MSRV raise after 1.0 is a major change (standard 2.14), so the options are: (a) config-lib 2.0 with the migration and any other planned breaking changes; (b) stay on thiserror in 1.x and migrate in 2.0; (c) treat it as minor if config-lib's `docs/STABILITY` allows. Recommendation: (b), batching the migration with config-lib's next planned major release, because the migration alone gives its users no new behaviour. **Decided (b) by James, 2026-11-29 (D-102):** config-lib 1.x keeps thiserror and its MSRV of 1.75; the migration lands in config-lib 2.0, with its other breaking changes.
 
 **cli-forge (0.1.0).** `thiserror` is declared but never used: remove the dependency. No migration.
 
@@ -2391,3 +2391,4 @@ Every design decision, in order. A decision that changes a section above updates
 | D-100 | 2026-11-25 | report-err asked for a way to exit 74 (I/O) at normal severity, since only `DataLoss` maps to 74. Declined: the categories stay the gRPC set and the exit code a function of the category, frozen at 1.0. `exit_code` now says so, and that a program wanting 74 for a failed read or write sets the exit code itself. | A seventeenth category would break the one-to-one gRPC mapping every table is built on, and moving `Unknown` or `Unavailable` to 74 would be wrong for most of their errors. The exit code a program returns is the program's choice; report-err can take one from its caller. |
 | D-101 | 2026-11-25 | The polish pass's performance re-run (L-4), on the quiet machine at last (load average 2 to 4 of 32 threads, against 47 to 130 for every figure since 0.6): floors 5% to 50% lower for the same code. `Code` `Display` 14.3 ns (target 20) and `warn()` after first delivery 4.75 ns (target 5) are met; `report` filtered 3.16 ns misses 3 by 5%; `identify` 19.9 ns and `report` to a no-op 25.6 ns stay missed for the D-060 and D-091 reasons; parity with `log` at `Off` stays. Build times: clean -66% against thiserror, a one-message rebuild 0.03 s slower (+36%), the 500-variant crate 0.12 s slower (+64%). `benches/baseline.txt` is regenerated from this run, so the 5% regression check is against the quiet floors. The per-variant rework for types with metadata (D-077's next attempt) is closed. | The loaded figures overstated every miss. A gain of 0.03 s on a rebuild is below what a developer notices, and the rework would change the expansion of every type with metadata just before the generated code is frozen, so the risk is larger than the gain. A baseline taken under load would let a real regression of up to the load's share pass the 5% check. |
 | D-102 | 2026-11-29 | config-lib stays on thiserror through 1.x and migrates to define-err in config-lib 2.0, batched with its next planned breaking change. Answers J-1 (19.4, option (b)). | James's choice, as recommended. config-lib is published at 1.1.0 with MSRV 1.75 and define-err needs 1.81; under config-lib's stability policy an MSRV raise after 1.0 is a major change, and the migration alone gives its users no new behaviour. DoD line 14 counts config-lib as agreed, not migrated; nothing in define-err changes. |
+| D-103 | 2026-12-03 | The rest of the error collection is named: L2 derive is `derive-err`, L4 render `show-err`, L5 diagnostics `point-err`, L7 service `watch-err`, and the suite `error-suite` (imported as `error`). The plan, roadmap and readiness notes use the names; nothing public changes until `derive-err` exists. | James's choice. `derive-err` starts once J-2 locks the API (3.4), so it is neither created nor published yet; the public documents keep their current wording until it is. |

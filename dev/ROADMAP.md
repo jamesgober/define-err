@@ -5,7 +5,7 @@
 >
 > **Anti-deferral rule:** no listed task moves to a later phase unless this file records the move and the reason, with a decision-log entry in `PLAN.md`. P0 items ship in the version listed and never move.
 >
-> **Consumers waiting on this crate:** L2 (derive) starts from `docs/GENERATED-CODE.md` once 0.2 is approved; L3 (report-err) needs the 0.2 answers to its requests X-1 to X-12 before its 0.4.
+> **Consumers waiting on this crate:** L2 (`derive-err`) starts from `docs/GENERATED-CODE.md` once 0.2 is approved; L3 (report-err) needs the 0.2 answers to its requests X-1 to X-12 before its 0.4.
 
 ## v0.1.0 - Scaffold (DONE, 2026-10-23)
 Exit: CI green on every job; the crate published to claim the name.
@@ -82,7 +82,7 @@ Exit: API unchanged across the last release candidate; L2 and L3 owners sign off
 - [x] `0.10.0` released (2026-11-12), the fixes from an independent review, a breaking release with a migration note: outside text in std's string errors can no longer pass for a probe or reach `ErrorRecord.public` (D-091); a second copy of the crate in one build is a resolve error (D-092); the kinds mask is read whole (D-093); `deprecated(item)` warns once per item (D-094); `catalog::Catalog` indexes catalogs (D-095); the review's three notes (D-096). report-err, noml-rust, and mod-cli move to 0.10 together.
 - [x] `0.10.1` released (2026-11-25), the first polish-pass release: the quiet-machine performance run (D-101), the slot's unsafe sites cut from five to three (D-099), the exit-code question from report-err answered (D-100), the security and edge-case re-runs recorded.
 - [x] Migrate noml-rust (done on 0.10, merged). config-lib stays on thiserror through 1.x and migrates in its own 2.0 (D-102); mod-cli is being replaced and is not migrated (D-098).
-- [ ] L2 builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite; L3 reads codes through the probe.
+- [ ] L2 (`derive-err`) builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite; L3 reads codes through the probe.
 - [ ] **James's pre-1.0 review**, before the API is frozen; anything he adds goes into this roadmap before 1.0.
 - [ ] **Pre-1.0 polish pass**, in `0.9.x` and before any 1.0 release candidate (James's standing rule: go back and fix any issues and tune performance before getting close to release):
   - revisit every accepted gap, deferred item, known issue, and missed target recorded in `PLAN.md` section 20 and in this roadmap, and fix it or record why it stays;
