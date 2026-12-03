@@ -24,6 +24,9 @@
         When a library wants more, each extra is one optional attribute on the variant that needs it: a stable error code (<code>DB-0042</code>) with help text and a compile-time catalog, a severity on the OpenTelemetry scale, a category that maps to an HTTP status, a gRPC code, and a process exit code, kind masks, a message that is safe to show a client, and retry advice. <code>Secret&lt;T&gt;</code> keeps tokens out of logs. A small reporting facade lets any crate call <code>report</code>, <code>notice</code>, <code>warn</code>, or <code>trigger</code>, and costs one atomic load when no reporter is installed.
     </p>
     <p>
+        <strong>One error system for the whole program.</strong> Libraries only report; the program installs the one reporter they all report to, once, at boot. A program built from many packages, each with its own namespace and codes, still has exactly one error system, and its conflicts are found at start-up. The guide, with a diagram: <a href="./docs/ONE-ERROR-SYSTEM.md"><code>docs/ONE-ERROR-SYSTEM.md</code></a>.
+    </p>
+    <p>
         The crate is <code>no_std</code> (with optional <code>alloc</code> and <code>std</code>) and has no dependencies.
     </p>
     <br>

@@ -11,6 +11,16 @@
 
 ## [Unreleased]
 
+### Added
+
+- `docs/ONE-ERROR-SYSTEM.md`: how every package reports into the one reporter
+  the program installs, with a diagram, the setup, and the checks at boot.
+  Linked from the README.
+- `benches/contention.rs`: the verbs with a reporter installed, from one thread
+  up to every core. First figures in `docs/PERFORMANCE.md`.
+- The design of error packs in `docs/API.md`, a draft for review; nothing is
+  implemented yet.
+
 ---
 
 ## [0.10.1] - 2026-11-25
