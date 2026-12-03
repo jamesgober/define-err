@@ -142,6 +142,11 @@ name              = "floor"
 harness           = false
 required-features = ["alloc"]
 
+[[bench]]
+name              = "contention"
+harness           = false
+required-features = ["alloc"]
+
 
 # RELEASE PROFILE
 # #################################

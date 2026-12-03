@@ -166,6 +166,20 @@ What is left for a type with metadata is spread over every variant: the probe co
 
 0.10.0 makes `identify` refuse an error whose `Display` also begins with the probe's magic (D-091): on Rust 1.81 to 1.89, std's string errors return their message from `description()`, so outside text could pass for a generated error. The check is one `Display` call into a writer that stops after four bytes, made only for an otherwise valid probe, and for a generated type that is the cost of its own `Display` up to its first piece. 0.9.3 and 0.10 alternated in one harness (two million calls, fastest of 40 runs, three rounds, load average about 130), `identify` on `DbError::Timeout { after_ms }`: 22.2 to 22.8 ns before, 37.3 to 39.9 ns after; the check alone 15.4 to 16.8 ns. The criterion benches, the two versions alternated for three rounds (a fourth, run beside the test gate, is left out): `identify` 24.4 to 29.1 ns mean before, 47.2 to 48.9 after. The minimum-severity drop in `report` does not make the check, so `report` with nothing installed and filtered `report` are unchanged (filtered 8.6 to 9.8 ns before and 9.1 to 9.2 after in the same runs). The kinds mask is now one 64-bit load where it was two 32-bit loads (D-093).
 
+### Contention
+
+`benches/contention.rs` (D-105) calls each verb from 1, 2, 4, 8, 16, and 32 threads at once, all released together, with a reporter installed that does nothing, so the figures are the facade's own cost. Each figure is the mean time of one call on one thread: a flat row means adding threads adds no cost. Criterion means, Windows 11, Rust 1.99, 32 hardware threads. The machine was busy with other work (CPU use 40% before the run and 60% after), so read them as upper bounds. The Linux run on the quiet machine is still to come, before 1.0.
+
+| Verb | 1 | 2 | 4 | 8 | 16 | 32 |
+|---|---|---|---|---|---|---|
+| `report`, coded error, delivered | 42.0 ns | 42.3 ns | 39.9 ns | 48.9 ns | 53.8 ns | 69.8 ns |
+| `report`, filtered by severity | 7.3 ns | 6.4 ns | 6.8 ns | 9.4 ns | 13.0 ns | 15.6 ns |
+| `notice`, delivered | 8.8 ns | 8.9 ns | 9.0 ns | 9.4 ns | 11.0 ns | 14.7 ns |
+| `trigger`, delivered | 8.7 ns | 8.8 ns | 8.9 ns | 10.3 ns | 13.0 ns | 18.8 ns |
+| `warn!` after its first delivery | 1.3 ns | 1.3 ns | 1.4 ns | 1.6 ns | 2.0 ns | 2.9 ns |
+
+Up to four threads the rows are flat. From 8 threads up, every row rises by about the same factor (1.6 to 2.2 times at 32). None of these verbs writes anything shared, and the reporting path takes no lock: each call reads the control word, the kinds mask, and the reporter slot, and `warn!` reads its site. So the rise is not one contended cache line. At 32 threads the run shares every core with its hyper-thread and with the machine's other work, which stretches every instruction alike. The quiet-machine run separates the two: if a row still rises there while the others stay flat, that verb has a shared write to remove.
+
 ## Build times
 
 `tools/build-time/compare.py`, median of 10 runs: 20 enums of 8 variants, and one enum of 500. The two crates declare the same errors. The script refuses a build that compiled nothing, because a fresh cargo fingerprint looks like a very fast rebuild.
