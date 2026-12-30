@@ -212,7 +212,9 @@ pub struct CodeInfo {
     pub severity: Severity,
     /// The category of the variant.
     pub category: Category,
-    /// The kinds of the variant.
+    /// The kinds of the variant: platform kinds and fixed project bits.
+    /// Fixed at compile time, so a pack's [`KindSlot`](crate::pack::KindSlot)
+    /// kind is never here; add it when reporting.
     pub kinds: Kinds,
     /// The action of the variant.
     pub action: Action,
@@ -651,7 +653,7 @@ mod tests {
     impl ErrorInfo for Manual {}
 
     fn code(n: u32) -> Code {
-        crate::Namespace::try_new("DB").unwrap().code(n).unwrap()
+        Code::new(crate::Namespace::try_new("DB").unwrap(), n).unwrap()
     }
 
     #[test]
@@ -692,7 +694,7 @@ mod tests {
         static EMPTY: [CodeInfo; 0] = [];
         static ONE: [CodeInfo; 1] = [CodeInfo::new(
             match crate::Namespace::try_new("DB") {
-                Ok(ns) => match ns.code(1) {
+                Ok(ns) => match Code::new(ns, 1) {
                     Some(c) => c,
                     None => panic!(),
                 },
@@ -722,7 +724,7 @@ mod tests {
         /// A catalog entry, in a `static`: `Catalog` takes `'static` parts.
         const fn entry(n: u32, name: &'static str) -> CodeInfo {
             let code = match crate::Namespace::try_new("DB") {
-                Ok(ns) => match ns.code(n) {
+                Ok(ns) => match Code::new(ns, n) {
                     Some(c) => c,
                     None => panic!(),
                 },

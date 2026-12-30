@@ -99,7 +99,7 @@ const fn valid_field(field: u32) -> bool {
 /// # Examples
 ///
 /// ```
-/// use define_err::{namespace, Namespace};
+/// use define_err::{namespace, Code, Namespace};
 ///
 /// const DB: Namespace = namespace!("DB");
 /// const SVC: Namespace = namespace!("SVC", width = 5);
@@ -108,7 +108,7 @@ const fn valid_field(field: u32) -> bool {
 /// assert_eq!(SVC.width(), 5);
 /// assert_eq!(Namespace::try_new("db").unwrap(), DB);
 /// assert!(Namespace::try_new("1DB").is_err());
-/// assert_eq!(SVC.code(1).unwrap().to_string(), "SVC-00001");
+/// assert_eq!(Code::new(SVC, 1).unwrap().to_string(), "SVC-00001");
 /// ```
 #[derive(Clone, Copy)]
 pub struct Namespace {
@@ -205,21 +205,6 @@ impl Namespace {
     #[must_use]
     pub const fn width(self) -> u8 {
         self.width
-    }
-
-    /// A code in this namespace, or `None` when `number` is above
-    /// [`Code::MAX_NUMBER`].
-    ///
-    /// # Examples
-    ///
-    /// ```
-    /// let db = define_err::namespace!("DB");
-    /// assert_eq!(db.code(42).unwrap().to_string(), "DB-0042");
-    /// assert!(db.code(16_777_216).is_none());
-    /// ```
-    #[must_use]
-    pub const fn code(self, number: u32) -> Option<Code> {
-        Code::new(self, number)
     }
 }
 
@@ -648,10 +633,10 @@ impl core::error::Error for CodeParseError {}
 /// # Examples
 ///
 /// ```
-/// use define_err::{namespace, Namespace};
+/// use define_err::{namespace, Code, Namespace};
 ///
 /// const SVC: Namespace = namespace!("SVC", width = 5);
-/// assert_eq!(SVC.code(1).unwrap().to_string(), "SVC-00001");
+/// assert_eq!(Code::new(SVC, 1).unwrap().to_string(), "SVC-00001");
 /// ```
 #[macro_export]
 macro_rules! namespace {
@@ -745,18 +730,27 @@ mod tests {
     #[test]
     fn test_code_number_bounds() {
         let db = ns("DB");
-        assert!(db.code(0).unwrap().is_generic());
-        assert_eq!(db.code(Code::MAX_NUMBER).unwrap().number(), 16_777_215);
-        assert!(db.code(Code::MAX_NUMBER + 1).is_none());
+        assert!(Code::new(db, 0).unwrap().is_generic());
+        assert_eq!(
+            Code::new(db, Code::MAX_NUMBER).unwrap().number(),
+            16_777_215
+        );
+        assert!(Code::new(db, Code::MAX_NUMBER + 1).is_none());
     }
 
     #[test]
     fn test_code_display_width_and_wide_numbers() {
-        assert_eq!(ns("DB").code(42).unwrap().to_string(), "DB-0042");
-        assert_eq!(ns("DB").code(123_456).unwrap().to_string(), "DB-123456");
+        assert_eq!(Code::new(ns("DB"), 42).unwrap().to_string(), "DB-0042");
+        assert_eq!(
+            Code::new(ns("DB"), 123_456).unwrap().to_string(),
+            "DB-123456"
+        );
         let svc = Namespace::try_with_width("SVC", 5).unwrap();
-        assert_eq!(svc.code(1).unwrap().to_string(), "SVC-00001");
-        assert_eq!(format!("{:?}", ns("DB").code(42).unwrap()), "Code(DB-0042)");
+        assert_eq!(Code::new(svc, 1).unwrap().to_string(), "SVC-00001");
+        assert_eq!(
+            format!("{:?}", Code::new(ns("DB"), 42).unwrap()),
+            "Code(DB-0042)"
+        );
     }
 
     #[test]
@@ -797,7 +791,7 @@ mod tests {
 
     #[test]
     fn test_code_from_u64_rejects_invalid_values() {
-        let code = ns("DB").code(42).unwrap();
+        let code = Code::new(ns("DB"), 42).unwrap();
         assert_eq!(Code::from_u64(code.as_u64()), Some(code));
         assert_eq!(Code::from_u64(0), None);
         assert_eq!(Code::from_u64(code.as_u64() | 1 << 24), None);

@@ -15,6 +15,7 @@ What a crate that depends on `define-err = "1"` can rely on until 2.0, how each 
 | Probe format | The probe a generated type returns does not change layout in 1.x, so every 1.x `identify` reads every probe any 1.x release wrote. A decoder rejects any probe it does not fully understand, so a new field would be a 2.0 change. | `tests/golden/probe.txt` |
 | Categories | Each category's name, gRPC number, HTTP status, exit code, retry advice, default severity, default action, and default public message. | `tests/golden/categories.txt` |
 | Severities | The values 1 to 24 and their OpenTelemetry names. | `tests/golden/severity.txt` |
+| Pack fingerprint | `Merged::fingerprint` and `Merged::fingerprint_with_text` give the same value for the same packs in every 1.x release, on every platform, in the layout below. A new layout would be a 2.0 change. | `tests/pack.rs` (`test_fingerprint_golden`) |
 | Kind bits | Bits 0 to 12 keep their meaning. Bits 13 to 31 are for platform kinds added in minor releases; bits 32 to 63 are the project's own. A bit is never reassigned. | `tests/golden/kinds.txt` |
 | Codes in a catalog | A retired number stays retired: using it again is a compile error. A deprecated code keeps working, and its catalog entry names a replacement when it has one. | `tests/define_meta.rs`, `tests/ui/retired_*.rs` |
 | Dependencies | None, in every feature mode. | `tools/invariants.py` in CI |
@@ -35,6 +36,25 @@ A program has one reporter, one creation hook, one set of filters, and one table
 - **Everything a forwarder needs is public in 1.0.** An `Event` and an `ErrorRecord` can be built and read field by field through the API in [`API.md`](./API.md): `Event::new` and its `with_` methods, its getters, `ErrorRecord::new`, and the record's public fields. No 1.x change may make one of them crate-private.
 
 Checked at 1.0 by `tests/two_copies.sh` (one copy builds, two do not) and `cargo semver-checks` (the forwarder's API stays). The 2.0 release adds a CI build with one 1.x user and one 2.0 user, and checks that one reporter receives events from both.
+
+## Pack fingerprint
+
+`Merged::fingerprint` is 64-bit FNV-1a (offset basis `0xcbf29ce484222325`, prime `0x100000001b3`) over these bytes, in this order. Integers are little-endian at the width given. A *count* or *length* is a `u32`. A *name* is its length, then its bytes with ASCII letters lowercased. A *text* is its length, then its bytes as written.
+
+1. The format tag, 17 ASCII bytes: `define-err/pack/1`.
+2. The number of catalog entries. Then, for each entry in code order (by `Code::identity`):
+   - the code, `Code::identity` as a `u64` (the display width is left out);
+   - the category's gRPC number, `u8`;
+   - the severity, `u8`;
+   - the kinds, `u64`;
+   - the action, `u8`: `None` 0, `Retry` 1, `FixRequest` 2, `FixConfig` 3, `Operator` 4, `PageOnCall` 5;
+   - the state, `u8`: active 0; deprecated 1, followed by the replacement's identity as a `u64` (0 when there is none); retired 2.
+3. The number of project kinds. Then, for each in name order, the name and its bit (0 to 31) as a `u8`.
+4. The number of level names, canonical and alias. Then, for each in name order, the name, the severity as a `u8`, and a `u8` that is 1 for a canonical name and 0 for an alias.
+
+Name order is byte order after ASCII lowercasing. `fingerprint_with_text` uses the tag `define-err/pack-text/1` (22 bytes) and, after each entry's state, adds the title, the help, the documentation link (a `u8` 0 when there is none, or 1 and the text), the public text, and, for a deprecated code, the version it was deprecated in, each as a text.
+
+Pack names and versions, type names, and the order packs are listed in never enter either value. `tests/pack.rs` fixes both values for one tree, and the expected values were computed by a separate implementation of this layout.
 
 ## Minimum Rust version
 

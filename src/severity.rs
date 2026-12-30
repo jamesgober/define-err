@@ -309,6 +309,12 @@ impl LevelNames {
         LevelNames { pairs }
     }
 
+    /// The pairs, as given.
+    #[cfg(feature = "alloc")]
+    pub(crate) const fn pairs(&self) -> &'static [(&'static str, Severity)] {
+        self.pairs
+    }
+
     /// The name of `severity`, else the name of the nearest lower severity in
     /// the table, else `None`.
     ///

@@ -102,7 +102,7 @@ def check_ui_coverage():
 
 def check_size():
     total = sum(len(code_lines(path.read_text(encoding="utf-8"))) for path in SRC.rglob("*.rs"))
-    report(total < 6000, f"lines of code in src: {total} (target under 5,000; OD-6 reopens at 6,000)")
+    report(total < 7000, f"lines of code in src: {total} (target under 5,000; OD-6 kept at 6,243 by D-108, reopens at 7,000)")
 
 
 check_dependencies()

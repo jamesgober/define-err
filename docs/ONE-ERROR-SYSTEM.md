@@ -81,7 +81,7 @@ use define_err::catalog::Catalog;
 let codes = Catalog::new(&[page::PageError::CATALOG, store::StoreError::CATALOG, net::NetError::CATALOG])?;
 ```
 
-With packs (planned for `0.11`; the draft is in [`API.md`](./API.md#error-packs)), the program lists only the packages it uses directly, and each pack brings its own sub-packages:
+With packs (since `0.11`; see [`API.md`](./API.md#error-packs)), the program lists only the packages it uses directly, and each pack brings its own sub-packages:
 
 ```rust
 use define_err::{pack, LevelNames, Severity};
@@ -90,6 +90,9 @@ const LEVELS: LevelNames = LevelNames::new(&[("minor", Severity::WARNING), ("maj
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let merged = pack::merge(LEVELS, &[&store::ERRORS, &net::ERRORS])?;  // store brings page with it
+    for name in merged.shared_kinds() {
+        eprintln!("kind {name} is used by more than one package");  // one name, one bit
+    }
     merged.bind_kinds();
     define_err::set_reporter(&REPORTER)?;
     // ...
@@ -123,7 +126,7 @@ Two packages claim one namespace:
 namespace PAGE is claimed by page 1.2.0 and by cache 0.4.1; give one of them its own namespace
 ```
 
-One code is defined twice (this check exists today, in `Catalog::new`):
+One code is defined twice:
 
 ```
 code PAGE-0001 is defined twice: by PageError::PoolExhausted and by CacheError::Full; give one crate its own namespace
@@ -132,13 +135,13 @@ code PAGE-0001 is defined twice: by PageError::PoolExhausted and by CacheError::
 A package ships a code in a namespace it does not own:
 
 ```
-code DB-0001 is in the catalog of cache 0.4.1, which does not claim namespace DB
+code PAGE-0001 is in the catalog of cache 0.4.1, which does not claim namespace PAGE
 ```
 
 One level name means two different levels:
 
 ```
-level name fault means ERROR in page 1.2.0 and FATAL in the program; rename one
+level name page-fault means FATAL in the program and ERROR in page 1.2.0; rename one
 ```
 
 The packages name more project kinds than a mask holds:
@@ -147,7 +150,7 @@ The packages name more project kinds than a mask holds:
 the packs name 33 project kinds, and a mask holds 32
 ```
 
-A second reporter is installed (this check exists today, in `set_reporter`):
+A second reporter is installed:
 
 ```
 a reporter is already installed (at src/main.rs:12:5); install it once, at start-up
@@ -159,12 +162,13 @@ Two versions of one package in a build are two packs, so they meet the namespace
 
 - Define your errors with `define_errors!` and give them a namespace of your own.
 - Report through the verbs. Never install a reporter: that is the program's decision, and the slot is write-once, so a library that installs one takes the choice away from every program that uses it.
-- Export one pack, `pub static ERRORS: ErrorPack`, that names your namespaces, your catalogs, your level names, your project kinds, and the packs of the packages you use. When packs land in `0.11`, that is the only line of setup a library has.
-- Name project kinds with a `KindSlot`, not a fixed bit, so the program can give every package's kinds bits that never collide.
+- Export one pack, `pub static ERRORS: ErrorPack`, that names your namespaces, your catalogs, your level names, your project kinds, and the packs of the packages you use. That is the only line of setup a library has.
+- Name project kinds with a `KindSlot`, not a fixed bit, so the program can give every package's kinds bits that never collide. Two packages that use one name share one kind; the program sees every such name in `shared_kinds`.
+- Add a slot kind when you report (`report_with`, `trigger`). A catalog is fixed when it is compiled, so `#[kinds(...)]` cannot name a slot: a code that needs a project kind in its catalog keeps a fixed bit, and its program does not merge kinds.
 
 ## If you write an application
 
 - Install once, first thing in `main`, before any library code runs, and treat a failure as a fatal boot error.
 - List the packs of the packages you use directly; their own sub-packages come with them.
 - Set your level names once. Package level names become aliases for the same points on the severity scale.
-- On a cluster, compare each node's pack fingerprint with the central one, so a node built from different packages is found during a rolling upgrade instead of mislabeling its reports.
+- On a cluster, compare each node's pack fingerprint (`Merged::fingerprint`) with the central one, so a node built from different packages is found during a rolling upgrade instead of mislabeling its reports.

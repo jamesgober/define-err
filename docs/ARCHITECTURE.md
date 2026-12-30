@@ -12,6 +12,7 @@ How the crate is put together, for anyone changing it. The public surface is in 
 | `src/code.rs` | `Code`, `Namespace`, `code!`, `namespace!`, parsing and text |
 | `src/severity.rs`, `category.rs`, `kinds.rs` | the three classifications |
 | `src/info.rs` | `ErrorInfo`, `CodeInfo`, the `catalog` module |
+| `src/pack.rs` | error packs: `ErrorPack`, `KindSlot`, the boot-time `merge`, `Merged` and its fingerprints, `PackError` |
 | `src/probe.rs` | `identify`, the probe decoder, `innermost_code` |
 | `src/record.rs` | `ErrorRecord`, its limits, the bounded writer |
 | `src/secret.rs` | `Secret<T>` |
