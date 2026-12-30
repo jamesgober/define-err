@@ -13,10 +13,7 @@ fn namespace_text() -> impl Strategy<Value = String> {
 
 fn any_code() -> impl Strategy<Value = Code> {
     (namespace_text(), 1_u8..=8, 0_u32..=Code::MAX_NUMBER).prop_map(|(text, width, number)| {
-        Namespace::try_with_width(&text, width)
-            .unwrap()
-            .code(number)
-            .unwrap()
+        Code::new(Namespace::try_with_width(&text, width).unwrap(), number).unwrap()
     })
 }
 
@@ -44,8 +41,8 @@ proptest! {
 
     #[test]
     fn prop_code_equality_ignores_width(text in namespace_text(), number in 0_u32..1000, w1 in 4_u8..=8, w2 in 4_u8..=8) {
-        let a = Namespace::try_with_width(&text, w1).unwrap().code(number).unwrap();
-        let b = Namespace::try_with_width(&text, w2).unwrap().code(number).unwrap();
+        let a = Code::new(Namespace::try_with_width(&text, w1).unwrap(), number).unwrap();
+        let b = Code::new(Namespace::try_with_width(&text, w2).unwrap(), number).unwrap();
         prop_assert_eq!(a, b);
         prop_assert_eq!(a.identity(), b.identity());
     }

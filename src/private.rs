@@ -316,7 +316,7 @@ pub const fn namespace(text: &str, width: u8) -> crate::Namespace {
 #[doc(hidden)]
 #[allow(clippy::panic)]
 pub const fn code(namespace: crate::Namespace, number: u32) -> crate::Code {
-    match namespace.code(number) {
+    match crate::Code::new(namespace, number) {
         Some(code) => code,
         None => panic!("define_errors!: a code number must be from 0 to 16777215"),
     }
@@ -337,7 +337,7 @@ pub const fn namespace_or_placeholder(text: &str, width: u8) -> crate::Namespace
 /// by the block check).
 #[doc(hidden)]
 pub const fn code_or_placeholder(namespace: crate::Namespace, number: u32) -> crate::Code {
-    match namespace.code(number) {
+    match crate::Code::new(namespace, number) {
         Some(code) => code,
         None => PLACEHOLDER_CODE,
     }

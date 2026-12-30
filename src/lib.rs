@@ -123,6 +123,10 @@
 //! `ErrorRecord` (with `alloc`) is the owned snapshot for anything that
 //! outlives the event.
 //!
+//! A program built from several packages merges their [`pack::ErrorPack`]s
+//! at boot with `pack::merge` (with `alloc`): one owner per namespace, no
+//! code twice, level names and project kinds that agree, each conflict named.
+//!
 //! ## What can never be observed
 //!
 //! Errors are values; there is no throw event. The facade sees an error only
@@ -145,7 +149,7 @@
 //!
 //! ## Status
 //!
-//! `0.10.1`, the beta: feature complete, measured, hardened, checked against
+//! `0.11.0`, the beta: feature complete, measured, hardened, checked against
 //! real migrations, and in its pre-1.0 polish pass. The public API of 1.0 is written in `docs/API.md` and what the macro expands to in
 //! `docs/GENERATED-CODE.md` (both in the
 //! [repository](https://github.com/jamesgober/define-err)).
@@ -188,6 +192,7 @@ mod info;
 mod kinds;
 mod location;
 mod macros;
+pub mod pack;
 mod probe;
 #[cfg(feature = "alloc")]
 mod record;

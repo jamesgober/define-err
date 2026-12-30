@@ -11,15 +11,40 @@
 
 ## [Unreleased]
 
+---
+
+## [0.11.0] - 2026-12-30
+
+Error packs: a program built from many packages merges their errors into
+one error system at boot, with every conflict named.
+
 ### Added
 
+- `pack::ErrorPack`: one `static` per package naming its namespaces,
+  catalogs, level names, project kinds, and the packs of its sub-packages.
+  `Display` writes the name and version.
+- `pack::KindSlot`: a project kind named, not numbered. Its bit is written at
+  boot; until then `get` returns `Kinds::NONE`.
+- `pack::merge` and `pack::Merged` (`alloc`): walks the tree once per pack
+  and refuses, in order, a namespace claimed twice, a code outside its pack's
+  namespaces, a code defined twice, a level name with two meanings, and more
+  than 32 project kinds. `Merged` resolves level names and aliases, gives
+  each kind name its bit in sorted order, lists the kind names more than one
+  pack uses (`shared_kinds`), and binds every slot (`bind_kinds`).
+- `Merged::fingerprint`, a 64-bit hash of what the codes, levels, and kinds
+  mean, the same on every platform and in every build, for checks between
+  nodes; `Merged::fingerprint_with_text` adds the wording. The byte layout is
+  in `docs/STABILITY-1.0.md`.
+- `pack::PackError`, naming both sides of each conflict and the fix.
 - `docs/ONE-ERROR-SYSTEM.md`: how every package reports into the one reporter
   the program installs, with a diagram, the setup, and the checks at boot.
   Linked from the README.
-- `benches/contention.rs`: the verbs with a reporter installed, from one thread
-  up to every core. First figures in `docs/PERFORMANCE.md`.
-- The design of error packs in `docs/API.md`, a draft for review; nothing is
-  implemented yet.
+- `benches/contention.rs`: the verbs with a reporter installed, from one
+  thread up to every core. First figures in `docs/PERFORMANCE.md`.
+
+### Removed
+
+- `Namespace::code`, which did what `Code::new(namespace, number)` does.
 
 ---
 
@@ -602,7 +627,8 @@ The scaffold and the plan. No functional code yet; this release claims the name.
   decision log D-001 to D-007), `dev/DIRECTIVES.md`, and `dev/ROADMAP.md`.
 - `docs/API.md` with what 0.1.0 exposes.
 
-[Unreleased]: https://github.com/jamesgober/define-err/compare/v0.10.1...HEAD
+[Unreleased]: https://github.com/jamesgober/define-err/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/jamesgober/define-err/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/jamesgober/define-err/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/jamesgober/define-err/compare/v0.9.3...v0.10.0
 [0.9.3]: https://github.com/jamesgober/define-err/compare/v0.9.2...v0.9.3

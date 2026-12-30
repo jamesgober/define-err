@@ -68,12 +68,11 @@ Costs marked [measured] come from [`PERFORMANCE.md`](./PERFORMANCE.md): the floo
   - [`CodeState`](#codestate)
   - [`UrlDisplay`](#urldisplay)
   - [`catalog::find`, `catalog::check_unique`, and `catalog::Catalog`](#catalogfind-catalogcheck_unique-and-catalogcatalog)
-- [Error packs](#error-packs) (draft)
+- [Error packs](#error-packs)
   - [`ErrorPack`](#errorpack)
   - [`KindSlot`](#kindslot)
   - [`merge` and `Merged`](#merge-and-merged)
   - [`PackError`](#packerror)
-  - [Open questions for the review](#open-questions-for-the-review)
 - [Identity probe](#identity-probe)
   - [`identify`](#identify)
   - [`innermost_code`](#innermost_code)
@@ -109,7 +108,7 @@ Costs marked [measured] come from [`PERFORMANCE.md`](./PERFORMANCE.md): the floo
 
 ```toml
 [dependencies]
-define-err = "0.10.1"
+define-err = "0.11.0"
 ```
 
 ### Features
@@ -128,7 +127,7 @@ The crate is `#![no_std]`. `default-features = false` gives `core` only: every m
 
 ```toml
 [dependencies]
-define-err = { version = "0.10.1", default-features = false }
+define-err = { version = "0.11.0", default-features = false }
 ```
 
 MSRV is 1.81, the first release with `core::error::Error`.
@@ -155,7 +154,7 @@ The reporting verbs are not in the prelude. They are called by path, `define_err
 
 ### No panics, and the errors this crate returns
 
-No function in this crate panics at run time. Checks that can fail on literal input (a code number, a namespace, a severity, a kind bit) run at compile time, and a failure is a compile error. Their run-time twins return `Option` or `Result`: `Code::new`, `Namespace::try_new`, `Severity::new`, `Kinds::try_project`. The crate's own error types are `CodeParseError`, `InstallError`, and `DuplicateCode`; each is `#[non_exhaustive]` and its `Display` says what to do.
+No function in this crate panics at run time. Checks that can fail on literal input (a code number, a namespace, a severity, a kind bit) run at compile time, and a failure is a compile error. Their run-time twins return `Option` or `Result`: `Code::new`, `Namespace::try_new`, `Severity::new`, `Kinds::try_project`. The crate's own error types are `CodeParseError`, `InstallError`, `DuplicateCode`, and `PackError`; each is `#[non_exhaustive]` and its `Display` says what to do.
 
 ### Threads
 
@@ -471,7 +470,7 @@ Each is optional, goes on the variant (or the struct) it describes, and may appe
 |---|---|---|
 | `#[category(Name)]` | a [`Category`](#category) variant: `Unavailable`, `DataLoss`, ... | `Unknown` |
 | `#[severity(NAME)]` or `#[severity(n)]` | `TRACE`, `DEBUG`, `INFO`, `NOTICE`, `WARNING`, `ERROR`, `CRITICAL`, `FATAL`, or 1 to 24 | the category's default severity |
-| `#[kinds(A \| B \| ...)]` | platform kind names (`ERROR`, `SECURITY`, ...) and the project's own `Kinds` constants | `ERROR` |
+| `#[kinds(A \| B \| ...)]` | platform kind names (`ERROR`, `SECURITY`, ...) and the project's own `Kinds` constants; a pack's [`KindSlot`](#kindslot) kinds cannot appear here, since they are bound at boot: add them when reporting | `ERROR` |
 | `#[public("text")]` | a message safe to show a client | the category's default public message |
 | `#[action(Name)]` | an [`Action`](#action) variant | the category's default action |
 | `#[retryable]` / `#[retryable(false)]` | override whether the error is transient | `category.is_transient()` |
@@ -744,7 +743,6 @@ impl Namespace {
     pub const fn try_with_width(text: &str, width: u8) -> Result<Namespace, CodeParseError>;
     pub fn as_str(&self) -> NamespaceStr;
     pub const fn width(self) -> u8;
-    pub const fn code(self, number: u32) -> Option<Code>;
 }
 
 #[macro_export]
@@ -761,13 +759,13 @@ impl core::fmt::Display for NamespaceStr;
 - `try_new` accepts 1 to 6 characters, `A` to `Z`, `a` to `z` (stored uppercase), and `0` to `9`, starting with a letter; width 4. Errors: `CodeParseError::BadNamespace`.
 - `try_with_width` also takes the display width, 1 to 8. Errors: `BadNamespace`, `BadWidth`.
 - `as_str` returns the text without allocating.
-- `code` returns `None` when `number` is above `Code::MAX_NUMBER`.
 - `namespace!("DB")` is the compile-time form: an invalid literal does not compile.
+- A code in a namespace is `Code::new(namespace, number)`. `Namespace::code`, which did the same, was removed in `0.11` (D-107).
 
 Equality, ordering, and hashing compare the text only; the width is presentation.
 
 ```rust
-use define_err::{namespace, Namespace};
+use define_err::{namespace, Code, Namespace};
 
 const DB: Namespace = namespace!("DB");
 const SVC: Namespace = namespace!("SVC", width = 5);
@@ -776,7 +774,7 @@ assert_eq!(&*DB.as_str(), "DB");
 assert_eq!(SVC.width(), 5);
 assert_eq!(Namespace::try_new("db").unwrap(), DB);
 assert!(Namespace::try_new("1DB").is_err());
-assert_eq!(SVC.code(1).unwrap().to_string(), "SVC-00001");
+assert_eq!(Code::new(SVC, 1).unwrap().to_string(), "SVC-00001");
 ```
 
 ### `Code` and `code!`
@@ -1221,7 +1219,7 @@ impl CodeInfo {
 }
 ```
 
-The fields are public to read; the struct is `#[non_exhaustive]`, so entries are built with `new` and the `const` `with_*` methods (generated code does exactly that). `new` starts from category `Unknown` and its defaults, kinds `ERROR`, no docs, state `Active`, and an empty type name. `is_active` is false for deprecated and retired codes.
+The fields are public to read; the struct is `#[non_exhaustive]`, so entries are built with `new` and the `const` `with_*` methods (generated code does exactly that). `kinds` is fixed when the entry is compiled, so it holds platform kinds and fixed project bits only, never a pack's [`KindSlot`](#kindslot) kind. `new` starts from category `Unknown` and its defaults, kinds `ERROR`, no docs, state `Active`, and an empty type name. `is_active` is false for deprecated and retired codes.
 
 ```rust
 use define_err::prelude::*;
@@ -1316,9 +1314,9 @@ let info = index.find(code).ok_or("unknown code")?;
 
 ## Error packs
 
-**Draft for the pre-1.0 review; not implemented.** Planned for `0.11` (PCK-01 to PCK-05, D-104). Nothing in this section exists in a published version, and the review may change any of it.
+Since `0.11` (PCK-01 to PCK-05, D-104, D-107).
 
-A program is often built from several packages, each with its own errors, codes, level names, and project kinds. An error pack is how a package hands all of that over as one value, so the final program can merge every package into one error system at boot, with every conflict found and named. The pack lives here so that a component package depends on define-err alone; the call that merges the packs and installs the reporter belongs to the suite.
+A program is often built from several packages, each with its own errors, codes, level names, and project kinds. An error pack is how a package hands all of that over as one value, so the final program can merge every package into one error system at boot, with every conflict found and named. The pack lives here so that a component package depends on define-err alone; the call that merges the packs and installs the reporter is the suite's, and a program without the suite makes it itself (below).
 
 The packs form a tree: each package lists its own sub-packages, and the program lists only the packages it uses directly. Nothing registers itself at link time; the explicit tree is the whole list, and it is checked at boot.
 
@@ -1326,7 +1324,7 @@ The packs form a tree: each package lists its own sub-packages, and the program 
 
 ```rust
 pub mod pack {
-    #[derive(Clone, Copy, Debug)]
+    #[derive(Clone, Copy)]
     #[non_exhaustive]
     pub struct ErrorPack {
         pub name: &'static str,
@@ -1346,19 +1344,22 @@ pub mod pack {
         pub const fn with_kinds(self, kinds: &'static [&'static KindSlot]) -> ErrorPack;
         pub const fn with_packs(self, packs: &'static [&'static ErrorPack]) -> ErrorPack;
     }
+
+    impl core::fmt::Display for ErrorPack;   // "page 1.2.0"
+    impl core::fmt::Debug for ErrorPack;     // sub-packs and kinds by name only
 }
 ```
 
 In `core`: no allocation, no dependency, built at compile time. The fields are public to read; the struct is `#[non_exhaustive]`, so a pack is built with `new` and the `const` `with_*` methods, which each replace one field.
 
-- `name` and `version` name the pack in boot errors. Pass `env!("CARGO_PKG_NAME")` and `env!("CARGO_PKG_VERSION")`, so that two versions of one package in a build are told apart.
+- `name` and `version` name the pack in boot errors. Pass `env!("CARGO_PKG_NAME")` and `env!("CARGO_PKG_VERSION")`, so that two versions of one package in a build are told apart. `Display` writes both.
 - `namespaces` are the namespaces this pack owns. Every code in its catalogs must be in one of them.
 - `catalogs` are the pack's `CATALOG`s, one per type or hand-written.
 - `levels` are the package's own level names. Each becomes an alias for its point on the severity scale.
 - `kinds` are the package's project kinds, by name (see [`KindSlot`](#kindslot)).
 - `packs` are the packs of the package's own sub-packages.
 
-A pack is a `static`, not a `const`, for two reasons. On the minimum Rust (1.81) a `const` cannot refer to a `static`, and the kind slots are statics. And a static has one address, so a pack reached by two paths in the tree is the same pack and is merged once.
+A pack is a `static`, not a `const`, for two reasons. On the minimum Rust (1.81) a `const` cannot refer to a `static`, and the kind slots are statics. And a static has one address, so a pack reached by two paths in the tree is the same pack and is merged once. `Debug` prints sub-packs by name, so a cycle prints once.
 
 ```rust
 // In the page package.
@@ -1399,13 +1400,15 @@ pub mod pack {
 
     impl KindSlot {
         pub const fn new(name: &'static str) -> KindSlot;
-        pub fn name(&self) -> &'static str;
+        pub const fn name(&self) -> &'static str;
         pub fn get(&self) -> Kinds;
     }
+
+    impl core::fmt::Debug for KindSlot;
 }
 ```
 
-A project kind that a package names but does not number. The merge assigns every distinct kind name in the program one project bit and writes it into each slot with that name. `get` is one `Acquire` load of a byte [est. under 1 ns]. It returns `Kinds::NONE` until a merge binds the slot, so a kind read before boot finishes matches no mask.
+A project kind that a package names but does not number. The merge gives every distinct kind name in the program one project bit, and `Merged::bind_kinds` writes it into each slot with that name. `get` is one `Acquire` load of a byte [est. under 1 ns]. It returns `Kinds::NONE` until a merge binds the slot, so a kind read before boot finishes matches no mask.
 
 The byte is an `AtomicU8` with plain loads and stores, so a slot works on targets without compare-and-swap.
 
@@ -1413,9 +1416,11 @@ The byte is an `AtomicU8` with plain loads and stores, so a slot works on target
 define_err::trigger(page::EVICTION.get() | Kinds::RESOURCE, "pool evicted a pinned page");
 ```
 
-Names are compared ignoring ASCII case. Two packages that use the same kind name share one bit: a name means one kind across the program, the same rule as level names.
+Names are compared ignoring ASCII case. Two packages that use the same kind name share one bit: a name means one kind across the program, the rule level names follow. `Merged::shared_kinds` lists every name more than one pack uses, so a share by accident can be seen at boot.
 
-Bits go to the names in sorted order, so every node built from the same packs assigns the same bits. A bit is not stable across builds that add or remove a kind, so store the kind's name, never its bit. `Kinds::project::<N>()` stays for a program that is one package. A package that joins through a pack uses slots only, because the merge cannot see fixed bits.
+Bits go to the names in sorted order, so every node built from the same packs assigns the same bits. A bit is not stable across builds that add or remove a kind, so store the kind's name, never its bit. `Kinds::project::<N>()` stays for a program that is one package.
+
+**The limit: slot kinds are added when reporting, never in a catalog.** A catalog entry's kinds are fixed when it is compiled, so a slot kind cannot appear in `#[kinds(...)]` or `CodeInfo::kinds`. Add it at the call (`report_with`, `trigger`). A package that needs a project kind in its catalog keeps a fixed bit (`Kinds::project::<N>()`), and its program does not merge kinds.
 
 ### `merge` and `Merged`
 
@@ -1436,21 +1441,31 @@ pub mod pack {
         pub fn severity_of(&self, name: &str) -> Option<Severity>;
         pub fn name_of(&self, severity: Severity) -> Option<&'static str>;
         pub fn kind(&self, name: &str) -> Option<Kinds>;
+        pub fn kinds(&self) -> impl Iterator<Item = (&'static str, Kinds)> + '_;
+        pub fn kind_packs(&self, name: &str) -> impl Iterator<Item = &'static ErrorPack> + '_;
+        pub fn shared_kinds(&self) -> impl Iterator<Item = &'static str> + '_;
         pub fn bind_kinds(&self);
         pub fn fingerprint(&self) -> u64;
+        pub fn fingerprint_with_text(&self) -> u64;
     }
 }
 ```
 
-`merge` takes the program's own level names (the canonical ones) and the program's direct packs. It walks the tree depth first, in list order, and merges each pack once, by address. A cycle in the tree is walked once and is not an error. Then it applies these rules, in this order, and returns the first error it finds:
+`merge` takes the program's own level names (the canonical ones) and the program's direct packs. It walks the tree depth first, in list order, a pack before its sub-packs, and merges each pack once, by address. A cycle in the tree is walked once and is not an error. Then it applies these rules, in this order, and returns the first error it finds:
 
 1. **Namespace ownership.** One namespace belongs to one pack. A second pack claiming it is `NamespaceClaimed`, naming both packs. Namespaces compare by text, as `Namespace` equality does, so `DB` with four digits and `DB` with five are one namespace.
 2. **Codes stay in their owner's namespaces.** A code in a pack's catalogs whose namespace that pack does not claim is `ForeignCode`. This catches a catalog copied or re-exported from another package.
 3. **No code twice.** All catalogs are indexed into one `catalog::Catalog`, so a duplicate code, retired ones included, is `DuplicateCode`.
 4. **Level names.** The canonical names come first, then each pack's names in walk order. A name already seen at the same point is an alias. A name seen at a different point is `LevelClash`, naming both points and where each came from. A custom level is one more named point, so it merges like any other. `severity_of` resolves canonical names and aliases. `name_of` gives canonical names only, with the nearest-lower rule of `LevelNames`, so the program decides how levels are shown.
-5. **Project kinds.** The distinct kind names across every pack get bits 32 upwards, in sorted order. More than 32 names is `TooManyKinds`. `kind` looks a name up, and `bind_kinds` writes the bits into every slot in the tree. The suite calls `bind_kinds` before it installs the reporter.
+5. **Project kinds.** The distinct kind names across every pack get bits 32 upwards, in sorted order. More than 32 names is `TooManyKinds`. `kind` looks a name up, `kinds` lists every name with its bit, `kind_packs` lists the packs that use one name, and `shared_kinds` lists the names more than one pack uses.
 
-`fingerprint` is a 64-bit FNV-1a hash of what the program's codes mean. For each catalog entry, in code order, it hashes the code, category, severity, kinds, and state. Then it hashes the kind table (name and bit, in name order) and the level table (name and point, in name order, aliases included). Titles, help, documentation links, and public text are left out, so a wording fix does not split a cluster. Two nodes with the same fingerprint read every code, level, and kind the same way. The fingerprint is the same on every platform and in every build, so nodes in a rolling upgrade compare correctly. Every value is hashed as fixed-width little-endian bytes and every name lowercased, in a fixed order that does not depend on the order packs are listed. It does not use `core::hash::Hash` or the standard library's hasher, whose output may change between Rust releases. The byte layout is written in `docs/STABILITY-1.0.md`, and a golden test fixes it. It detects a mismatch between nodes that trust each other, and it is not a security check. Nodes authenticate each other in the transport.
+`merge` binds nothing, so a merge that is only checked (in a test or a tool) changes no state. `bind_kinds` writes the bits into every slot in the tree; the suite calls it once, before it installs the reporter. A later call from another merge overwrites the bits.
+
+`fingerprint` is a 64-bit FNV-1a hash of what the program's codes mean. For each catalog entry, in code order, it hashes the code, category, severity, kinds, action, and state (with a deprecated code's replacement). Then it hashes the kind table (name and bit, in name order) and the level table (name, point, and whether the name is canonical, in name order). Titles, help, documentation links, and public text are left out, so a wording fix does not split a cluster; pack names and versions are left out, so a release that changes no code does not either. Two nodes with the same fingerprint read every code, level, and kind the same way.
+
+`fingerprint_with_text` is a second, separate value that adds the wording: titles, help, documentation links, public text, and the version a code was deprecated in. Two nodes that agree on it show every code the same way. A cluster can check meaning and text apart.
+
+Both are the same on every platform and in every build, so nodes in a rolling upgrade compare correctly. Every value is hashed as fixed-width little-endian bytes and every name ASCII-lowercased, in a fixed order that does not depend on the order packs are listed. They do not use `core::hash::Hash` or the standard library's hasher, whose output may change between Rust releases. The byte layout is written in [`STABILITY-1.0.md`](./STABILITY-1.0.md#pack-fingerprint), and a golden test, checked against a separate implementation of that layout, fixes it. They detect a mismatch between nodes that trust each other; they are not a security check. Nodes authenticate each other in the transport.
 
 Costs [est.]: `merge` is one sort of catalog references plus small tables, about 1 ms at 10,000 codes, once at boot; `fingerprint` is one pass, about 0.1 ms at 10,000 codes.
 
@@ -1461,14 +1476,18 @@ use define_err::{LevelNames, Severity};
 const LEVELS: LevelNames = LevelNames::new(&[("minor", Severity::WARNING), ("major", Severity::ERROR)]);
 
 let merged = pack::merge(LEVELS, &[&storage::ERRORS, &net::ERRORS])?;
+for name in merged.shared_kinds() {
+    eprintln!("kind {name} is shared by more than one package");
+}
 merged.bind_kinds();
+define_err::set_reporter(&SERVICE)?;
 assert_eq!(merged.severity_of("page-fault"), Some(Severity::ERROR));  // an alias from the page package
 assert_eq!(merged.name_of(Severity::ERROR), Some("major"));           // shown by the canonical name
 let check = merged.fingerprint();                                    // compared with the central node's
-# Ok::<(), define_err::pack::PackError>(())
+# Ok::<(), Box<dyn std::error::Error>>(())
 ```
 
-The suite wraps this in one builder call (`Suite::builder().pack(...).levels(...).install()`), which also installs the reporter. A program without the suite calls `merge`, `bind_kinds`, and `set_reporter` itself.
+The suite wraps this in one builder call (`Suite::builder().pack(...).levels(...).install()`), which also installs the reporter. A program without the suite calls `merge`, `bind_kinds`, and `set_reporter` itself, as above.
 
 **Under load.** The merge runs once, at boot, and costs nothing per event: no verb reads `Merged`, and a slot read is one atomic load of a byte. The facade's own rules hold with packs as without them:
 
@@ -1498,22 +1517,15 @@ pub mod pack {
 }
 ```
 
-`PackError` is in `core` (it holds references only), and `merge` is its only source. In `LevelClash`, a pack of `None` means the program's own level names. `Display` names both sides and the fix:
+`PackError` is in `core` (it holds references only), and `merge` is its only source. In `LevelClash`, a pack of `None` means the program's own level names, and `name` is spelled as the second side spells it. `Display` names both sides and the fix:
 
 | Variant | `Display` |
 |---|---|
 | `NamespaceClaimed` | "namespace PAGE is claimed by page 1.2.0 and by cache 0.4.1; give one of them its own namespace" |
-| `ForeignCode` | "code DB-0001 is in the catalog of cache 0.4.1, which does not claim namespace DB" |
+| `ForeignCode` | "code PAGE-0001 is in the catalog of cache 0.4.1, which does not claim namespace PAGE" |
 | `DuplicateCode` | the text of `catalog::DuplicateCode` |
-| `LevelClash` | "level name fault means ERROR in page 1.2.0 and FATAL in the program; rename one" |
+| `LevelClash` | "level name page-fault means FATAL in the program and ERROR in page 1.2.0; rename one" |
 | `TooManyKinds` | "the packs name 33 project kinds, and a mask holds 32" |
-
-### Open questions for the review
-
-- **The type's name.** `ErrorPack` follows the "error pack" idea. The module is `pack`, so the full path reads `define_err::pack::ErrorPack`.
-- **Same kind name, same kind.** The draft shares one bit between packages that use one name. The other choice is to qualify each kind by its pack (`page:eviction`), so two packages can never share a kind by accident.
-- **Kinds in catalogs.** A catalog entry's kinds are fixed when it is compiled, so a slot kind cannot appear in `#[kinds(...)]` or `CodeInfo::kinds`. It is added at report time (`report_with`, `trigger`). A package that needs a project kind in its catalog keeps a fixed bit, and its program does not merge kinds.
-- **What the fingerprint covers.** The draft leaves wording out. A stricter form would include titles and help, so every node shows the same text.
 
 ## Identity probe
 
@@ -2251,7 +2263,7 @@ fn test_parse_port_bad_value_warns_once() {
 pub const VERSION: &str;          // since 0.1 (ROOT-01)
 pub mod prelude;                  // since 0.3 (ROOT-02)
 pub mod catalog;                  // since 0.4
-pub mod pack;                     // planned for 0.11, draft (PCK-01 to PCK-05)
+pub mod pack;                     // since 0.11 (PCK-01 to PCK-05)
 #[cfg(feature = "testing")]
 pub mod testing;                  // since 0.5
 #[doc(hidden)]
@@ -2287,11 +2299,11 @@ assert!(!define_err::VERSION.is_empty());
 | INF-05, INF-06 | `catalog::find`, `catalog::check_unique`, `DuplicateCode` | 2 | P1 | 0.4 |
 | INF-08 | `catalog::Catalog`, the indexed form | 2 | P1 | 0.10 |
 | INF-07 | `Location`, `here` | 1 | P1 | 0.3 |
-| PCK-01 | `pack::ErrorPack` | 2 | P1 | 0.11, draft |
-| PCK-02 | `pack::KindSlot` | 2 | P1 | 0.11, draft |
-| PCK-03 | `pack::merge`, `pack::Merged`: ownership, levels, kinds, the tree walk | 2 | P1 | 0.11, draft |
-| PCK-04 | `Merged::fingerprint` | 2 | P1 | 0.11, draft |
-| PCK-05 | `pack::PackError` | 2 | P1 | 0.11, draft |
+| PCK-01 | `pack::ErrorPack` | 2 | P1 | 0.11 |
+| PCK-02 | `pack::KindSlot` | 2 | P1 | 0.11 |
+| PCK-03 | `pack::merge`, `pack::Merged`: ownership, levels, kinds, the tree walk | 2 | P1 | 0.11 |
+| PCK-04 | `Merged::fingerprint`, `Merged::fingerprint_with_text` | 2 | P1 | 0.11 |
+| PCK-05 | `pack::PackError` | 2 | P1 | 0.11 |
 | PRB-01 to PRB-03 | probe format, `identify`, `innermost_code`, `Identity` | 3 | P0/P1 | 0.4 |
 | SEC-01 to SEC-03 | `Secret<T>` | 1 | P0 | 0.3 |
 | FAC-01 to FAC-18 | `Reporter`, slots, `InstallError`, verbs and macros, `Event`, `Verb`, filters, `stats`, guards, targets without CAS | 1/2/3 | P0 to P2 | 0.5 |
