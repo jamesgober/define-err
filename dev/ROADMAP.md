@@ -84,6 +84,9 @@ Exit: API unchanged across the last release candidate; L2 and L3 owners sign off
 - [x] Migrate noml-rust (done on 0.10, merged). config-lib stays on thiserror through 1.x and migrates in its own 2.0 (D-102); mod-cli is being replaced and is not migrated (D-098).
 - [x] `0.11.0` released (2026-12-30), error packs (D-104, D-107): `pack::ErrorPack`, `KindSlot`, `merge`, `Merged` with `shared_kinds` and the two fingerprints, `PackError`; the one-error-system guide and the contention bench; `Namespace::code` removed.
 - [ ] L2 (`derive-err`) builds against `docs/GENERATED-CODE.md` and passes the shared conformance suite; L3 reads codes through the probe.
+  - derive-err 0.1.0 is built: thiserror conformance and an equivalence suite against `define_errors!` (every `ErrorInfo` answer, the probe, the constants, `CATALOG`) pass. Its two findings for this crate (D-109), for `0.12.0`:
+  - [ ] `{field:p}` in a plain message prints the field's address, because the message's rebinding hands `&T` to `write!`; thiserror and derive-err print the field's own pointer. Fix in `__private`: the shown value delegates every formatting trait, `Pointer` included, to `T`.
+  - [ ] Nothing stops a build from pairing derive-err with a define-err minor line it does not support; the user then sees errors inside generated code. Add a version marker to `__private` that derive-err's output names, so a mismatch is one plain error.
 - [ ] **James's pre-1.0 review**, before the API is frozen; anything he adds goes into this roadmap before 1.0.
 - [ ] **Pre-1.0 polish pass**, in `0.9.x` and before any 1.0 release candidate (James's standing rule: go back and fix any issues and tune performance before getting close to release):
   - revisit every accepted gap, deferred item, known issue, and missed target recorded in `PLAN.md` section 20 and in this roadmap, and fix it or record why it stays;
