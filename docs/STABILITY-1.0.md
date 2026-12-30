@@ -52,7 +52,7 @@ Checked at 1.0 by `tests/two_copies.sh` (one copy builds, two do not) and `cargo
 3. The number of project kinds. Then, for each in name order, the name and its bit (0 to 31) as a `u8`.
 4. The number of level names, canonical and alias. Then, for each in name order, the name, the severity as a `u8`, and a `u8` that is 1 for a canonical name and 0 for an alias.
 
-Name order is byte order after ASCII lowercasing. `fingerprint_with_text` uses the tag `define-err/pack-text/1` (22 bytes) and, after each entry's state, adds the title, the help, the documentation link (a `u8` 0 when there is none, or 1 and the text), the public text, and, for a deprecated code, the version it was deprecated in, each as a text.
+Name order is byte order after ASCII lowercasing. `fingerprint_with_text` uses the tag `define-err/pack-text/2` (22 bytes) and, after each entry's state, adds the title, the help, the documentation link (a `u8` 0 when there is none, or 1 and the text), the public text, a `u8` that is 1 when its owner wrote it (`CodeInfo::has_own_public`) and 0 otherwise, and, for a deprecated code, the version it was deprecated in, each as a text.
 
 Pack names and versions, type names, and the order packs are listed in never enter either value. `tests/pack.rs` fixes both values for one tree, and the expected values were computed by a separate implementation of this layout.
 

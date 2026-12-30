@@ -108,7 +108,7 @@ Costs marked [measured] come from [`PERFORMANCE.md`](./PERFORMANCE.md): the floo
 
 ```toml
 [dependencies]
-define-err = "0.11.0"
+define-err = "0.12.0"
 ```
 
 ### Features
@@ -127,7 +127,7 @@ The crate is `#![no_std]`. `default-features = false` gives `core` only: every m
 
 ```toml
 [dependencies]
-define-err = { version = "0.11.0", default-features = false }
+define-err = { version = "0.12.0", default-features = false }
 ```
 
 MSRV is 1.81, the first release with `core::error::Error`.
@@ -471,7 +471,7 @@ Each is optional, goes on the variant (or the struct) it describes, and may appe
 | `#[category(Name)]` | a [`Category`](#category) variant: `Unavailable`, `DataLoss`, ... | `Unknown` |
 | `#[severity(NAME)]` or `#[severity(n)]` | `TRACE`, `DEBUG`, `INFO`, `NOTICE`, `WARNING`, `ERROR`, `CRITICAL`, `FATAL`, or 1 to 24 | the category's default severity |
 | `#[kinds(A \| B \| ...)]` | platform kind names (`ERROR`, `SECURITY`, ...) and the project's own `Kinds` constants; a pack's [`KindSlot`](#kindslot) kinds cannot appear here, since they are bound at boot: add them when reporting | `ERROR` |
-| `#[public("text")]` | a message safe to show a client | the category's default public message |
+| `#[public("text")]` | a message safe to show a client; the entry's [`has_own_public`](#codeinfo) is `true`, and a program that shows problem details may send this text to a client together with the code and the documentation link, so mark only what a client may see | the category's default public message (`has_own_public` is `false`) |
 | `#[action(Name)]` | an [`Action`](#action) variant | the category's default action |
 | `#[retryable]` / `#[retryable(false)]` | override whether the error is transient | `category.is_transient()` |
 | `#[retry_after(secs = n)]` / `#[retry_after(ms = n)]` | a fixed retry delay | `None` |
@@ -1212,6 +1212,7 @@ impl CodeInfo {
     pub const fn with_kinds(self, kinds: Kinds) -> CodeInfo;
     pub const fn with_action(self, action: Action) -> CodeInfo;
     pub const fn with_public(self, text: &'static str) -> CodeInfo;
+    pub const fn has_own_public(&self) -> bool;                     // since 0.12
     pub const fn with_state(self, state: CodeState) -> CodeInfo;
     pub const fn with_type_name(self, name: &'static str) -> CodeInfo;
     pub fn url(&self) -> Option<UrlDisplay<'_>>;
@@ -1220,6 +1221,8 @@ impl CodeInfo {
 ```
 
 The fields are public to read; the struct is `#[non_exhaustive]`, so entries are built with `new` and the `const` `with_*` methods (generated code does exactly that). `kinds` is fixed when the entry is compiled, so it holds platform kinds and fixed project bits only, never a pack's [`KindSlot`](#kindslot) kind. `new` starts from category `Unknown` and its defaults, kinds `ERROR`, no docs, state `Active`, and an empty type name. `is_active` is false for deprecated and retired codes.
+
+`has_own_public` (since `0.12`) says whether `public` was written by the entry's owner: `true` after `with_public` (in generated code, only for a written `#[public("...")]`, even one whose words equal the category's default), `false` for `new`, after `with_category` (which puts the default text back), and for retired entries. A transparent variant's `code_info()` is the inner error's entry when the inner error has one, with the inner entry's mark, and its own entry otherwise; it never lends its own mark to an inner entry. Setting the `public` field directly leaves the mark as it was.
 
 ```rust
 use define_err::prelude::*;
@@ -1463,7 +1466,7 @@ pub mod pack {
 
 `fingerprint` is a 64-bit FNV-1a hash of what the program's codes mean. For each catalog entry, in code order, it hashes the code, category, severity, kinds, action, and state (with a deprecated code's replacement). Then it hashes the kind table (name and bit, in name order) and the level table (name, point, and whether the name is canonical, in name order). Titles, help, documentation links, and public text are left out, so a wording fix does not split a cluster; pack names and versions are left out, so a release that changes no code does not either. Two nodes with the same fingerprint read every code, level, and kind the same way.
 
-`fingerprint_with_text` is a second, separate value that adds the wording: titles, help, documentation links, public text, and the version a code was deprecated in. Two nodes that agree on it show every code the same way. A cluster can check meaning and text apart.
+`fingerprint_with_text` is a second, separate value that adds the wording: titles, help, documentation links, public text and whether its owner wrote it (`has_own_public`, since `0.12`), and the version a code was deprecated in. Two nodes that agree on it show every code the same way. A cluster can check meaning and text apart.
 
 Both are the same on every platform and in every build, so nodes in a rolling upgrade compare correctly. Every value is hashed as fixed-width little-endian bytes and every name ASCII-lowercased, in a fixed order that does not depend on the order packs are listed. They do not use `core::hash::Hash` or the standard library's hasher, whose output may change between Rust releases. The byte layout is written in [`STABILITY-1.0.md`](./STABILITY-1.0.md#pack-fingerprint), and a golden test, checked against a separate implementation of that layout, fixes it. They detect a mismatch between nodes that trust each other; they are not a security check. Nodes authenticate each other in the transport.
 

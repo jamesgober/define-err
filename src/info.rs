@@ -224,6 +224,9 @@ pub struct CodeInfo {
     pub state: CodeState,
     /// `"Type::Variant"`, or empty for a retired entry.
     pub type_name: &'static str,
+    /// Whether `public` was written by the entry's owner; see
+    /// [`has_own_public`](CodeInfo::has_own_public).
+    own_public: bool,
 }
 
 impl CodeInfo {
@@ -252,6 +255,7 @@ impl CodeInfo {
             public: Category::Unknown.default_public_message(),
             state: CodeState::Active,
             type_name: "",
+            own_public: false,
         }
     }
 
@@ -271,7 +275,9 @@ impl CodeInfo {
     }
 
     /// Sets the category, and with it the severity, action, and public
-    /// message defaults; set those after this call to override them.
+    /// message defaults; set those after this call to override them. The
+    /// public message is the category's default again, so
+    /// [`has_own_public`](CodeInfo::has_own_public) becomes `false`.
     ///
     /// # Examples
     ///
@@ -288,6 +294,7 @@ impl CodeInfo {
         self.severity = category.default_severity();
         self.action = category.default_action();
         self.public = category.default_public_message();
+        self.own_public = false;
         self
     }
 
@@ -305,11 +312,37 @@ impl CodeInfo {
         self
     }
 
-    /// Sets the public message.
+    /// Sets the public message, written by the entry's owner, so
+    /// [`has_own_public`](CodeInfo::has_own_public) becomes `true`, even when
+    /// the text equals the category's default.
     #[must_use]
     pub const fn with_public(mut self, text: &'static str) -> CodeInfo {
         self.public = text;
+        self.own_public = true;
         self
+    }
+
+    /// Whether [`public`](CodeInfo::public) was written by the entry's owner
+    /// (`#[public("...")]`, or [`with_public`](CodeInfo::with_public)), as
+    /// opposed to the category's default text. A program that shows problem
+    /// details may send this text to a client together with the code and the
+    /// documentation link. `false` for [`new`](CodeInfo::new), after
+    /// [`with_category`](CodeInfo::with_category), and for retired entries.
+    ///
+    /// # Examples
+    ///
+    /// ```
+    /// use define_err::{code, Category, CodeInfo};
+    ///
+    /// const DEFAULT: CodeInfo = CodeInfo::new(code!("APP", 1), "Busy", "Wait.")
+    ///     .with_category(Category::Unavailable);
+    /// const OWN: CodeInfo = DEFAULT.with_public("The service is busy. Try again shortly.");
+    /// assert!(!DEFAULT.has_own_public());
+    /// assert!(OWN.has_own_public());
+    /// ```
+    #[must_use]
+    pub const fn has_own_public(&self) -> bool {
+        self.own_public
     }
 
     /// Sets the state.

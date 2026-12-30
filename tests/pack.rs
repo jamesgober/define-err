@@ -298,7 +298,8 @@ fn test_fingerprint_golden() {
         CodeInfo::new(code!("GD", 1), "Timeout", "Raise the limit.")
             .with_docs("https://docs.example.com/{code}")
             .with_kinds(Kinds::ERROR)
-            .with_action(Action::Retry),
+            .with_action(Action::Retry)
+            .with_public("Try again later."),
         CodeInfo::new(code!("GD", 2), "Old", "Use GD-0001.").with_state(CodeState::Deprecated {
             since: "1.1.0",
             replacement: Some(code!("GD", 1)),
@@ -316,5 +317,5 @@ fn test_fingerprint_golden() {
 
     let merged = pack::merge(LEVELS, &[&GD]).unwrap();
     assert_eq!(merged.fingerprint(), 0x0959_539d_5008_8c46);
-    assert_eq!(merged.fingerprint_with_text(), 0xce90_e935_cacb_7168);
+    assert_eq!(merged.fingerprint_with_text(), 0x7277_2b3f_4e6d_d59d);
 }

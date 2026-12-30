@@ -463,7 +463,10 @@ macro_rules! __define_err_code {
         .with_severity($crate::__define_err_value!(@severity [$($sev)?] [$($cat)?]))
         .with_kinds($crate::__define_err_value!(@kinds [$($kinds)?]))
         .with_action($crate::__define_err_value!(@action [$($action)?] [$($cat)?]))
-        .with_public($crate::__define_err_value!(@public [$($public)?] [$($cat)?]))
+        // Only a written `#[public]` calls `with_public`: `with_category` has
+        // already set the default text, and calling `with_public` with it
+        // would mark every entry as the owner's.
+        $( .with_public($crate::__define_err_value!(@own_public $public)) )?
         .with_type_name($($tname)*)
         $( .with_docs($docs) )?
         .with_state($crate::__define_err_code!(@state [$($ns)*] [$($since)?] [$($rep)?]))
@@ -606,6 +609,8 @@ macro_rules! __define_err_value {
     (@public [] [$($cat:tt)?]) => { $crate::Category::default_public_message($crate::__define_err_value!(@category [$($cat)?])) };
     (@public [($text:literal)] [$($cat:tt)?]) => { $text };
     (@public [$($x:tt)*] [$($cat:tt)?]) => { $crate::Category::default_public_message($crate::Category::Unknown) };
+    (@own_public ($text:literal)) => { $text };
+    (@own_public $($x:tt)*) => { $crate::Category::default_public_message($crate::Category::Unknown) };
     (@probe_public []) => { ::core::option::Option::None };
     (@probe_public [($text:literal)]) => { ::core::option::Option::Some($text) };
     (@probe_public [$($x:tt)*]) => { ::core::option::Option::None };
