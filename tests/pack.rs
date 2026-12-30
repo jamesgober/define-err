@@ -224,20 +224,21 @@ fn test_bind_kinds_writes_every_slot_with_the_name() {
 
 #[test]
 fn test_too_many_kinds() {
-    const NAMES: [&str; 33] = [
-        "k00", "k01", "k02", "k03", "k04", "k05", "k06", "k07", "k08", "k09", "k10", "k11", "k12",
-        "k13", "k14", "k15", "k16", "k17", "k18", "k19", "k20", "k21", "k22", "k23", "k24", "k25",
-        "k26", "k27", "k28", "k29", "k30", "k31", "k32",
-    ];
-    let slots: &'static [KindSlot] = Box::leak(NAMES.iter().map(|&n| KindSlot::new(n)).collect());
-    let refs: &'static [&'static KindSlot] = Box::leak(slots.iter().collect());
-    let full: &'static ErrorPack = Box::leak(Box::new(
-        ErrorPack::new("full", "1").with_kinds(&refs[..32]),
-    ));
-    assert_eq!(pack::merge(NONE, &[full]).unwrap().kinds().count(), 32);
-    let over: &'static ErrorPack =
-        Box::leak(Box::new(ErrorPack::new("over", "1").with_kinds(refs)));
-    let err = pack::merge(NONE, &[over]).unwrap_err();
+    // Statics, not leaked boxes, so Miri sees no leak.
+    macro_rules! slots {
+        ($($first:ident)*; $last:ident) => {
+            $(static $first: KindSlot = KindSlot::new(stringify!($first));)*
+            static $last: KindSlot = KindSlot::new(stringify!($last));
+            static FULL: ErrorPack = ErrorPack::new("full", "1").with_kinds(&[$(&$first),*]);
+            static OVER: ErrorPack = ErrorPack::new("over", "1").with_kinds(&[$(&$first),*, &$last]);
+        };
+    }
+    slots!(
+        K00 K01 K02 K03 K04 K05 K06 K07 K08 K09 K10 K11 K12 K13 K14 K15
+        K16 K17 K18 K19 K20 K21 K22 K23 K24 K25 K26 K27 K28 K29 K30 K31; K32
+    );
+    assert_eq!(pack::merge(NONE, &[&FULL]).unwrap().kinds().count(), 32);
+    let err = pack::merge(NONE, &[&OVER]).unwrap_err();
     assert!(matches!(err, PackError::TooManyKinds { names: 33 }));
     assert_eq!(
         err.to_string(),
