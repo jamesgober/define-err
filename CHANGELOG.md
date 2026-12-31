@@ -13,6 +13,41 @@
 
 ---
 
+## [0.12.0] - 2026-12-30
+
+What building derive-err showed, and one addition for programs that show
+problem details.
+
+### Added
+
+- `CodeInfo::has_own_public`: whether the entry's public text was written by
+  its owner (`#[public("...")]` or `with_public`) rather than being the
+  category's default. `with_category` puts the default back and clears it;
+  `new` and retired entries start without it. A program that shows problem
+  details can send a marked text to a client with the code and the
+  documentation link.
+
+### Changed
+
+- `{field:p}` in a plain message prints the pointer the field holds, as
+  thiserror does. It printed where the field is stored. Every other format
+  flag was already the same as thiserror's and is now tested beside it
+  (`tests/format_flags.rs`). **Output changes** for messages that use `:p`.
+- `Merged::fingerprint_with_text` includes whether each entry's public text
+  is its owner's. Its layout tag is now `define-err/pack-text/2`, so its
+  values differ from 0.11's. `Merged::fingerprint` is unchanged.
+
+### Generated code
+
+- A catalog entry calls `with_public` only for a written `#[public]`; the
+  category's default text comes from `with_category`, as before.
+- `__private::ShownViaAny` returns `__private::Shown<T>`, which hands every
+  formatting trait, `Pointer` included, to `T`.
+- `__private::DERIVE_ERR_NEEDS_DEFINE_ERR_0_12`: the marker derive-err's
+  output names, so a wrong pairing is one plain error.
+
+---
+
 ## [0.11.0] - 2026-12-30
 
 Error packs: a program built from many packages merges their errors into
@@ -627,7 +662,8 @@ The scaffold and the plan. No functional code yet; this release claims the name.
   decision log D-001 to D-007), `dev/DIRECTIVES.md`, and `dev/ROADMAP.md`.
 - `docs/API.md` with what 0.1.0 exposes.
 
-[Unreleased]: https://github.com/jamesgober/define-err/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/jamesgober/define-err/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/jamesgober/define-err/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/jamesgober/define-err/compare/v0.10.1...v0.11.0
 [0.10.1]: https://github.com/jamesgober/define-err/compare/v0.10.0...v0.10.1
 [0.10.0]: https://github.com/jamesgober/define-err/compare/v0.9.3...v0.10.0

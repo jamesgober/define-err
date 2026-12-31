@@ -754,8 +754,8 @@ impl Merged {
     }
 
     /// [`fingerprint`](Merged::fingerprint) with the wording included:
-    /// titles, help, documentation links, public text, and the version a
-    /// code was deprecated in. Two nodes that agree on this show every code
+    /// titles, help, documentation links, public text and whether its owner
+    /// wrote it, and the version a code was deprecated in. Two nodes that agree on this show every code
     /// the same way. A separate value, so a cluster can check meaning and
     /// text apart.
     #[must_use]
@@ -766,7 +766,7 @@ impl Merged {
     fn hash(&self, text: bool) -> u64 {
         let mut fnv = Fnv::new();
         fnv.bytes(if text {
-            &b"define-err/pack-text/1"[..]
+            &b"define-err/pack-text/2"[..]
         } else {
             &b"define-err/pack/1"[..]
         });
@@ -796,6 +796,7 @@ impl Merged {
                     None => fnv.u8(0),
                 }
                 fnv.text(entry.public);
+                fnv.u8(u8::from(entry.has_own_public()));
                 if let CodeState::Deprecated { since, .. } = entry.state {
                     fnv.text(since);
                 }

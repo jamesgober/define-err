@@ -233,19 +233,56 @@ impl<'a> ShownViaPath<'a> for &Wrap<'a, std::path::PathBuf> {
     }
 }
 
-/// Every other field is shown as itself: the same reference the pattern
-/// bound, so every format spec means what it meant.
+/// The marker of the define-err line an attribute front end's output was
+/// written for. derive-err's output names it, so a build that pairs derive-err
+/// with a define-err line it was not written for fails with one error whose
+/// name says what is needed. A minor release keeps every marker whose
+/// generated code it still accepts.
+#[doc(hidden)]
+pub const DERIVE_ERR_NEEDS_DEFINE_ERR_0_12: () = ();
+
+/// Every other field is shown as itself, through [`Shown`], so every format
+/// spec means what it means for the field's own type.
 #[doc(hidden)]
 pub trait ShownViaAny<'a, T: ?Sized> {
-    fn __define_err_shown(&self) -> &'a T;
+    fn __define_err_shown(&self) -> Shown<'a, T>;
 }
 
 impl<'a, T: ?Sized> ShownViaAny<'a, T> for Wrap<'a, T> {
     #[inline]
-    fn __define_err_shown(&self) -> &'a T {
+    fn __define_err_shown(&self) -> Shown<'a, T> {
+        Shown(self.0)
+    }
+}
+
+/// A field as a plain message formats it. The pattern binds `&T`, and `&T`
+/// already hands every formatting trait to `T` except `Pointer`, which
+/// prints where the field is stored; `Shown` hands all of them to `T`, so
+/// `{ptr:p}` prints the pointer the field holds, as thiserror does. `Deref`
+/// lets a `usize` field serve as a width or precision (`{v:width$}`).
+#[doc(hidden)]
+pub struct Shown<'a, T: ?Sized>(pub &'a T);
+
+impl<T: ?Sized> core::ops::Deref for Shown<'_, T> {
+    type Target = T;
+    #[inline]
+    fn deref(&self) -> &T {
         self.0
     }
 }
+
+macro_rules! shown_fmt {
+    ($($tr:ident)*) => { $(
+        impl<T: ?Sized + core::fmt::$tr> core::fmt::$tr for Shown<'_, T> {
+            #[inline]
+            fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+                core::fmt::$tr::fmt(self.0, f)
+            }
+        }
+    )* };
+}
+
+shown_fmt!(Display Debug LowerHex UpperHex Octal Binary LowerExp UpperExp Pointer);
 
 /// A field as a message shows it: `$crate::__private::shown_of!(field)`.
 #[doc(hidden)]
